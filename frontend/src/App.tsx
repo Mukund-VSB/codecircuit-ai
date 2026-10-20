@@ -3,6 +3,7 @@ import Compiler from './Compiler'
 import AIWriter from './AIWriter'
 import Reviewer from './Reviewer'
 import Practice from './Practice'
+import ServiceReadiness from './ServiceReadiness'
 import type { CompilerTransfer, Language } from './workspaceTypes'
 import './App.css'
 
@@ -240,29 +241,7 @@ function App() {
                 </div>
               </section>
 
-              <section
-                className="panel"
-                aria-labelledby="status-heading"
-              >
-                <h2 id="status-heading">Service readiness</h2>
-                <p className="panel-description">
-                  Live checks will be connected during backend
-                  integration.
-                </p>
-
-                {[
-                  'Backend API',
-                  'Ollama model',
-                  'Docker runner',
-                ].map((service) => (
-                  <div className="status-row" key={service}>
-                    <span>{service}</span>
-                    <span className="status-badge">
-                      Not checked
-                    </span>
-                  </div>
-                ))}
-              </section>
+              <ServiceReadiness />
             </div>
           </>
         )}
@@ -300,20 +279,16 @@ function App() {
             <h1>Settings</h1>
 
             <p>
-              Model selection, execution limits, and service checks
-              will be configured here.
+              Model selection and execution settings will be
+              configured here.
             </p>
 
-            <div className="notice">
-              <h2>Screen ready for the next stage</h2>
-              <p>
-                Settings will be connected in an upcoming step.
-              </p>
-            </div>
+            <ServiceReadiness />
 
             <button
               className="secondary-button"
               type="button"
+              style={{ marginTop: 24 }}
               onClick={() => navigate('Home')}
             >
               ← Back to home

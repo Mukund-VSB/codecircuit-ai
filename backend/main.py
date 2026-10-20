@@ -15,6 +15,7 @@ from backend.practice_models import (
 )
 from backend.practice_questions import get_question, list_questions
 from backend.practice_service import evaluate_submission
+from backend.readiness_service import ReadinessResult, get_readiness
 from backend.review_models import ReviewRequest, ReviewResult
 from backend.review_service import review_code
 from runner.java_runner import run_java
@@ -73,6 +74,11 @@ def health():
         "service": "LocalCodeAI backend",
         "version": "0.1.0",
     }
+
+
+@app.get("/api/readiness", response_model=ReadinessResult)
+async def readiness():
+    return await get_readiness()
 
 
 @app.post("/api/execute", response_model=ExecutionResult)
