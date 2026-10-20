@@ -122,7 +122,6 @@ export default function Compiler() {
   const requestInProgress = useRef(false)
 
   const selected = languages.find((item) => item.value === language)!
-  const executionSupported = language !== 'java'
   const savedResult = results[language]
 
   const resultIsOutdated =
@@ -131,7 +130,7 @@ export default function Compiler() {
       savedResult.stdin !== inputs[language])
 
   async function runCode() {
-    if (!executionSupported || requestInProgress.current) {
+    if (requestInProgress.current) {
       return
     }
 
@@ -187,7 +186,8 @@ export default function Compiler() {
           if (typeof data.detail === 'string') {
             message = data.detail
           } else if (response.status === 422) {
-            message = 'The backend rejected the code or input. Check their sizes.'
+            message =
+              'The backend rejected the code or input. Check their sizes.'
           }
         }
 
@@ -235,7 +235,7 @@ export default function Compiler() {
       <h1 style={{ marginBottom: 8 }}>Compiler</h1>
 
       <p style={{ color: '#acb7cd', lineHeight: 1.7 }}>
-        Run Python, C, and C++ locally. Java execution will be added next.
+        Write and run Python, C, C++, and Java locally.
       </p>
 
       <div
@@ -279,21 +279,23 @@ export default function Compiler() {
         <button
           type="button"
           className="primary-button"
-          disabled={running || !executionSupported}
+          disabled={running}
           onClick={() => void runCode()}
           style={{
-            opacity: running || !executionSupported ? 0.55 : 1,
-            cursor:
-              running || !executionSupported ? 'not-allowed' : 'pointer',
+            opacity: running ? 0.55 : 1,
+            cursor: running ? 'not-allowed' : 'pointer',
           }}
         >
-          {running
-            ? 'Running…'
-            : executionSupported
-              ? `Run ${selected.label}`
-              : 'Java execution coming next'}
+          {running ? 'Running…' : `Run ${selected.label}`}
         </button>
       </div>
+
+      {language === 'java' && (
+        <p className="panel-description">
+          Java programs must use public class Main without a package
+          declaration.
+        </p>
+      )}
 
       <div
         style={{
@@ -382,13 +384,7 @@ export default function Compiler() {
             </p>
           )}
 
-          {!executionSupported && (
-            <p className="panel-description">
-              Java execution is not connected yet.
-            </p>
-          )}
-
-          {executionSupported && !running && savedResult && (
+          {!running && savedResult && (
             <>
               <p role="status" style={{ color: '#c5d4ff' }}>
                 {statusLabels[savedResult.result.status]}
@@ -402,7 +398,8 @@ export default function Compiler() {
 
               {resultIsOutdated && (
                 <p style={{ color: '#f2cc8f', fontSize: 13 }}>
-                  Code or input has changed. Run again to update this result.
+                  Code or input has changed. Run again to update this
+                  result.
                 </p>
               )}
 
@@ -415,6 +412,7 @@ export default function Compiler() {
               {savedResult.result.compiler_output && (
                 <>
                   <h3 style={{ fontSize: 13 }}>Compiler messages</h3>
+
                   <pre style={{ ...outputStyle, color: '#f2cc8f' }}>
                     {savedResult.result.compiler_output}
                   </pre>
@@ -422,9 +420,11 @@ export default function Compiler() {
               )}
 
               {savedResult.result.stderr &&
-                savedResult.result.stage !== 'compilation' && (
+                (savedResult.result.stage !== 'compilation' ||
+                  !savedResult.result.compiler_output) && (
                   <>
                     <h3 style={{ fontSize: 13 }}>Error output</h3>
+
                     <pre style={{ ...outputStyle, color: '#ffb4b4' }}>
                       {savedResult.result.stderr}
                     </pre>
@@ -433,7 +433,7 @@ export default function Compiler() {
             </>
           )}
 
-          {executionSupported && !running && !savedResult && !error && (
+          {!running && !savedResult && !error && (
             <p className="panel-description">
               Click Run {selected.label} to execute your code.
             </p>
@@ -442,7 +442,7 @@ export default function Compiler() {
       </div>
 
       <p className="panel-description">
-        Execution limit: 5 seconds. C/C++ compilation limit: 15 seconds.
+        Execution limit: 5 seconds. Compilation limit: 15 seconds.
         Drafts are not saved across page reloads.
       </p>
     </section>

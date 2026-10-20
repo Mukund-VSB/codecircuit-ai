@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from runner.java_runner import run_java
 from runner.native_runner import run_native
 from runner.python_runner import run_python
 
@@ -20,7 +21,7 @@ app = FastAPI(
 
 
 class ExecutionRequest(BaseModel):
-    language: Literal["python", "c", "cpp"] = "python"
+    language: Literal["python", "c", "cpp", "java"] = "python"
     code: str = Field(min_length=1, max_length=20000)
     stdin: str = Field(default="", max_length=10000)
 
@@ -72,6 +73,9 @@ def execute(request: ExecutionRequest):
     try:
         if request.language == "python":
             return run_python(request.code, request.stdin)
+
+        if request.language == "java":
+            return run_java(request.code, request.stdin)
 
         return run_native(
             request.language,
