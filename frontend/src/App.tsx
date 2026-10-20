@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Compiler from './Compiler'
 import AIWriter from './AIWriter'
+import Reviewer from './Reviewer'
 import type { CompilerTransfer, Language } from './workspaceTypes'
 import './App.css'
 
@@ -57,6 +58,7 @@ function App() {
   const [page, setPage] = useState<Page>('Home')
   const [compilerOpened, setCompilerOpened] = useState(false)
   const [writerOpened, setWriterOpened] = useState(false)
+  const [reviewerOpened, setReviewerOpened] = useState(false)
   const [transfer, setTransfer] = useState<CompilerTransfer | null>(null)
 
   function navigate(nextPage: Page) {
@@ -68,6 +70,10 @@ function App() {
       setWriterOpened(true)
     }
 
+    if (nextPage === 'Reviewer') {
+      setReviewerOpened(true)
+    }
+
     setPage(nextPage)
   }
 
@@ -77,6 +83,7 @@ function App() {
       language,
       code,
     })
+
     navigate('Compiler')
   }
 
@@ -175,6 +182,7 @@ function App() {
                   <h2 id="tools-heading">Your toolkit</h2>
                   <p>Choose where you want to begin.</p>
                 </div>
+
                 <span className="muted-label">04 TOOLS</span>
               </div>
 
@@ -268,38 +276,40 @@ function App() {
           </div>
         )}
 
-        {page !== 'Home' &&
-          page !== 'Compiler' &&
-          page !== 'AI Writer' && (
-            <section className="placeholder-page">
-              <span className="eyebrow">WORKSPACE</span>
-              <h1>{page}</h1>
+        {reviewerOpened && (
+          <div hidden={page !== 'Reviewer'}>
+            <Reviewer />
+          </div>
+        )}
 
+        {(page === 'Practice' || page === 'Settings') && (
+          <section className="placeholder-page">
+            <span className="eyebrow">WORKSPACE</span>
+            <h1>{page}</h1>
+
+            <p>
+              {page === 'Settings'
+                ? 'Model selection, execution limits, and service checks will be configured here.'
+                : 'Solve coding questions and learn from test results.'}
+            </p>
+
+            <div className="notice">
+              <h2>Screen ready for the next stage</h2>
               <p>
-                {page === 'Settings'
-                  ? 'Model selection, execution limits, and service checks will be configured here.'
-                  : tools.find((tool) => tool.page === page)
-                      ?.description}
+                Navigation is working. We will add this tool’s interface
+                and connect its functionality in the upcoming steps.
               </p>
+            </div>
 
-              <div className="notice">
-                <h2>Screen ready for the next stage</h2>
-                <p>
-                  Navigation is working. We will add this tool’s
-                  interface and connect its functionality in the
-                  upcoming steps.
-                </p>
-              </div>
-
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={() => navigate('Home')}
-              >
-                ← Back to home
-              </button>
-            </section>
-          )}
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => navigate('Home')}
+            >
+              ← Back to home
+            </button>
+          </section>
+        )}
 
         <footer className="page-footer">
           LocalCodeAI

@@ -7,14 +7,17 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from backend.ai_service import GeneratedCode, generate_code
+from backend.review_models import ReviewRequest, ReviewResult
+from backend.review_service import review_code
 from runner.java_runner import run_java
 from runner.native_runner import run_native
 from runner.python_runner import run_python
 
 
 logger = logging.getLogger("uvicorn.error")
+
 execution_lock = Lock()
-generation_lock = asyncio.Lock()
+ai_lock = asyncio.Lock()
 
 app = FastAPI(
     title="LocalCodeAI API",
@@ -120,13 +123,13 @@ async def generate(request: GenerationRequest):
             detail="Please describe the code you want to generate.",
         )
 
-    if generation_lock.locked():
+    if ai_lock.locked():
         raise HTTPException(
             status_code=409,
-            detail="The AI is generating another response. Try again shortly.",
+            detail="The AI is busy. Try again shortly.",
         )
 
-    async with generation_lock:
+    async with ai_lock:
         try:
             return await generate_code(
                 request.language,
@@ -146,6 +149,35 @@ async def generate(request: GenerationRequest):
                 status_code=500,
                 detail=(
                     "AI generation failed unexpectedly. "
+                    "Check the backend terminal."
+                ),
+            ) from error
+
+
+@app.post("/api/review", response_model=ReviewResult)
+async def review(request: ReviewRequest):
+    if not request.code.strip():
+        raise HTTPException(
+            status_code=422,
+            detail="Please enter some code to review.",
+        )
+
+    if ai_lock.locked():
+        raise HTTPException(
+            status_code=409,
+            detail="The AI is busy. Try again shortly.",
+        )
+
+    async with ai_lock:
+        try:
+            return await review_code(request)
+
+        except Exception as error:
+            logger.exception("Unexpected review failure")
+            raise HTTPException(
+                status_code=500,
+                detail=(
+                    "Review failed unexpectedly. "
                     "Check the backend terminal."
                 ),
             ) from error
