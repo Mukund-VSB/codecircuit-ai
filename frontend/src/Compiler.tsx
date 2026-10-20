@@ -6,14 +6,17 @@ type Language = 'python' | 'c' | 'cpp' | 'java'
 type ExecutionResult = {
   status:
     | 'completed'
+    | 'compile_error'
     | 'runtime_error'
     | 'timeout'
     | 'output_limit'
     | 'memory_limit'
+  stage: 'compilation' | 'execution' | 'container'
   exit_code: number | null
   stdout: string
   stderr: string
   output_limited: boolean
+  compiler_output: string
 }
 
 type SavedResult = {
@@ -59,6 +62,7 @@ int main() {
 
 const statusLabels: Record<ExecutionResult['status'], string> = {
   completed: 'Completed',
+  compile_error: 'Compilation failed',
   runtime_error: 'Program error',
   timeout: 'Time limit exceeded',
   output_limit: 'Output limit reached',
@@ -75,59 +79,90 @@ function isExecutionResult(value: unknown): value is ExecutionResult {
   return (
     typeof result.status === 'string' &&
     Object.prototype.hasOwnProperty.call(statusLabels, result.status) &&
+    (result.stage === 'compilation' ||
+      result.stage === 'execution' ||
+      result.stage === 'container') &&
     (result.exit_code === null ||
       (typeof result.exit_code === 'number' &&
         Number.isInteger(result.exit_code))) &&
     typeof result.stdout === 'string' &&
     typeof result.stderr === 'string' &&
-    typeof result.output_limited === 'boolean'
+    typeof result.output_limited === 'boolean' &&
+    typeof result.compiler_output === 'string'
   )
 }
 
+const outputStyle = {
+  whiteSpace: 'pre-wrap',
+  overflowWrap: 'anywhere',
+  maxHeight: 240,
+  overflow: 'auto',
+} as const
+
 export default function Compiler() {
   const [language, setLanguage] = useState<Language>('python')
+
   const [drafts, setDrafts] = useState<Record<Language, string>>({
     ...starterCode,
   })
+
   const [inputs, setInputs] = useState<Record<Language, string>>({
     python: '',
     c: '',
     cpp: '',
     java: '',
   })
+
+  const [results, setResults] = useState<
+    Partial<Record<Language, SavedResult>>
+  >({})
+
   const [running, setRunning] = useState(false)
-  const [savedResult, setSavedResult] = useState<SavedResult | null>(null)
   const [error, setError] = useState('')
   const requestInProgress = useRef(false)
 
   const selected = languages.find((item) => item.value === language)!
-  const executionSupported = language === 'python'
+  const executionSupported = language !== 'java'
+  const savedResult = results[language]
 
   const resultIsOutdated =
-    savedResult !== null &&
-    (savedResult.code !== drafts.python ||
-      savedResult.stdin !== inputs.python)
+    savedResult !== undefined &&
+    (savedResult.code !== drafts[language] ||
+      savedResult.stdin !== inputs[language])
 
   async function runCode() {
     if (!executionSupported || requestInProgress.current) {
       return
     }
 
-    const submittedCode = drafts.python
-    const submittedInput = inputs.python
+    const submittedLanguage = language
+    const submittedCode = drafts[submittedLanguage]
+    const submittedInput = inputs[submittedLanguage]
 
     if (!submittedCode.trim()) {
-      setError('Enter some Python code before running.')
+      setError('Enter some code before running.')
+      return
+    }
+
+    if (submittedCode.length > 20000 || submittedInput.length > 10000) {
+      setError(
+        'Maximum size: 20,000 code characters and 10,000 input characters.',
+      )
       return
     }
 
     requestInProgress.current = true
     setRunning(true)
     setError('')
-    setSavedResult(null)
+
+    setResults((previous) => {
+      const next = { ...previous }
+      delete next[submittedLanguage]
+      return next
+    })
 
     const controller = new AbortController()
-    const timeout = window.setTimeout(() => controller.abort(), 30000)
+    const timeout = window.setTimeout(() => controller.abort(), 60000)
 
     try {
       const response = await fetch('/api/execute', {
@@ -136,7 +171,7 @@ export default function Compiler() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          language: 'python',
+          language: submittedLanguage,
           code: submittedCode,
           stdin: submittedInput,
         }),
@@ -152,8 +187,7 @@ export default function Compiler() {
           if (typeof data.detail === 'string') {
             message = data.detail
           } else if (response.status === 422) {
-            message =
-              'Check your code and input lengths. Maximum: 20,000 code characters and 10,000 input characters.'
+            message = 'The backend rejected the code or input. Check their sizes.'
           }
         }
 
@@ -164,11 +198,14 @@ export default function Compiler() {
         throw new Error('The backend returned an unexpected response.')
       }
 
-      setSavedResult({
-        result: data,
-        code: submittedCode,
-        stdin: submittedInput,
-      })
+      setResults((previous) => ({
+        ...previous,
+        [submittedLanguage]: {
+          result: data,
+          code: submittedCode,
+          stdin: submittedInput,
+        },
+      }))
     } catch (caught: unknown) {
       if (controller.signal.aborted) {
         setError(
@@ -198,8 +235,7 @@ export default function Compiler() {
       <h1 style={{ marginBottom: 8 }}>Compiler</h1>
 
       <p style={{ color: '#acb7cd', lineHeight: 1.7 }}>
-        Python execution is connected. C, C++, and Java execution will
-        be added next.
+        Run Python, C, and C++ locally. Java execution will be added next.
       </p>
 
       <div
@@ -254,8 +290,8 @@ export default function Compiler() {
           {running
             ? 'Running…'
             : executionSupported
-              ? 'Run Python'
-              : 'Execution coming next'}
+              ? `Run ${selected.label}`
+              : 'Java execution coming next'}
         </button>
       </div>
 
@@ -299,6 +335,7 @@ export default function Compiler() {
           <h2>
             <label htmlFor="standard-input">Standard input</label>
           </h2>
+
           <p className="panel-description">
             Supply all input before running. Interactive prompts are
             not supported yet.
@@ -335,7 +372,7 @@ export default function Compiler() {
 
           {running && (
             <p role="status" className="panel-description">
-              Starting the container and running your program…
+              Starting the container, compiling if needed, and running…
             </p>
           )}
 
@@ -347,7 +384,7 @@ export default function Compiler() {
 
           {!executionSupported && (
             <p className="panel-description">
-              Execution is not connected for {selected.label} yet.
+              Java execution is not connected yet.
             </p>
           )}
 
@@ -359,6 +396,10 @@ export default function Compiler() {
                   ` · Exit code ${savedResult.result.exit_code}`}
               </p>
 
+              <p className="panel-description">
+                Stage: {savedResult.result.stage}
+              </p>
+
               {resultIsOutdated && (
                 <p style={{ color: '#f2cc8f', fontSize: 13 }}>
                   Code or input has changed. Run again to update this result.
@@ -366,48 +407,43 @@ export default function Compiler() {
               )}
 
               <h3 style={{ fontSize: 13 }}>Standard output</h3>
-              <pre
-                style={{
-                  whiteSpace: 'pre-wrap',
-                  overflowWrap: 'anywhere',
-                  maxHeight: 240,
-                  overflow: 'auto',
-                  color: '#dce6ff',
-                }}
-              >
+
+              <pre style={{ ...outputStyle, color: '#dce6ff' }}>
                 {savedResult.result.stdout || '(No output)'}
               </pre>
 
-              {savedResult.result.stderr && (
+              {savedResult.result.compiler_output && (
                 <>
-                  <h3 style={{ fontSize: 13 }}>Error output</h3>
-                  <pre
-                    style={{
-                      whiteSpace: 'pre-wrap',
-                      overflowWrap: 'anywhere',
-                      maxHeight: 240,
-                      overflow: 'auto',
-                      color: '#ffb4b4',
-                    }}
-                  >
-                    {savedResult.result.stderr}
+                  <h3 style={{ fontSize: 13 }}>Compiler messages</h3>
+                  <pre style={{ ...outputStyle, color: '#f2cc8f' }}>
+                    {savedResult.result.compiler_output}
                   </pre>
                 </>
               )}
+
+              {savedResult.result.stderr &&
+                savedResult.result.stage !== 'compilation' && (
+                  <>
+                    <h3 style={{ fontSize: 13 }}>Error output</h3>
+                    <pre style={{ ...outputStyle, color: '#ffb4b4' }}>
+                      {savedResult.result.stderr}
+                    </pre>
+                  </>
+                )}
             </>
           )}
 
           {executionSupported && !running && !savedResult && !error && (
             <p className="panel-description">
-              Click Run Python to execute your code.
+              Click Run {selected.label} to execute your code.
             </p>
           )}
         </section>
       </div>
 
       <p className="panel-description">
-        Programs have a five-second execution limit. Drafts remain
-        available during navigation but are not saved across page reloads.
+        Execution limit: 5 seconds. C/C++ compilation limit: 15 seconds.
+        Drafts are not saved across page reloads.
       </p>
     </section>
   )

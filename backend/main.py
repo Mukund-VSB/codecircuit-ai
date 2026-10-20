@@ -5,7 +5,9 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from runner.native_runner import run_native
 from runner.python_runner import run_python
+
 
 logger = logging.getLogger("uvicorn.error")
 execution_lock = Lock()
@@ -18,7 +20,7 @@ app = FastAPI(
 
 
 class ExecutionRequest(BaseModel):
-    language: Literal["python"] = "python"
+    language: Literal["python", "c", "cpp"] = "python"
     code: str = Field(min_length=1, max_length=20000)
     stdin: str = Field(default="", max_length=10000)
 
@@ -26,15 +28,22 @@ class ExecutionRequest(BaseModel):
 class ExecutionResult(BaseModel):
     status: Literal[
         "completed",
+        "compile_error",
         "runtime_error",
         "timeout",
         "output_limit",
         "memory_limit",
     ]
+    stage: Literal[
+        "compilation",
+        "execution",
+        "container",
+    ] = "execution"
     exit_code: int | None
     stdout: str
     stderr: str
     output_limited: bool
+    compiler_output: str = ""
 
 
 @app.get("/api/health")
@@ -61,18 +70,31 @@ def execute(request: ExecutionRequest):
         )
 
     try:
-        return run_python(request.code, request.stdin)
+        if request.language == "python":
+            return run_python(request.code, request.stdin)
+
+        return run_native(
+            request.language,
+            request.code,
+            request.stdin,
+        )
+
     except RuntimeError as error:
         logger.exception("Code execution failed")
         raise HTTPException(
             status_code=503,
             detail=str(error),
         ) from error
+
     except Exception as error:
         logger.exception("Unexpected execution failure")
         raise HTTPException(
             status_code=500,
-            detail="Execution failed unexpectedly. Check the backend terminal.",
+            detail=(
+                "Execution failed unexpectedly. "
+                "Check the backend terminal."
+            ),
         ) from error
+
     finally:
         execution_lock.release()
