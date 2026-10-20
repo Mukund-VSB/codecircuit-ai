@@ -1,0 +1,78 @@
+import logging
+from threading import Lock
+from typing import Literal
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+from runner.python_runner import run_python
+
+logger = logging.getLogger("uvicorn.error")
+execution_lock = Lock()
+
+app = FastAPI(
+    title="LocalCodeAI API",
+    description="Local backend for the coding workspace.",
+    version="0.1.0",
+)
+
+
+class ExecutionRequest(BaseModel):
+    language: Literal["python"] = "python"
+    code: str = Field(min_length=1, max_length=20000)
+    stdin: str = Field(default="", max_length=10000)
+
+
+class ExecutionResult(BaseModel):
+    status: Literal[
+        "completed",
+        "runtime_error",
+        "timeout",
+        "output_limit",
+        "memory_limit",
+    ]
+    exit_code: int | None
+    stdout: str
+    stderr: str
+    output_limited: bool
+
+
+@app.get("/api/health")
+def health():
+    return {
+        "status": "ok",
+        "service": "LocalCodeAI backend",
+        "version": "0.1.0",
+    }
+
+
+@app.post("/api/execute", response_model=ExecutionResult)
+def execute(request: ExecutionRequest):
+    if not request.code.strip():
+        raise HTTPException(
+            status_code=422,
+            detail="Please enter some code before running.",
+        )
+
+    if not execution_lock.acquire(blocking=False):
+        raise HTTPException(
+            status_code=409,
+            detail="Another program is running. Try again shortly.",
+        )
+
+    try:
+        return run_python(request.code, request.stdin)
+    except RuntimeError as error:
+        logger.exception("Code execution failed")
+        raise HTTPException(
+            status_code=503,
+            detail=str(error),
+        ) from error
+    except Exception as error:
+        logger.exception("Unexpected execution failure")
+        raise HTTPException(
+            status_code=500,
+            detail="Execution failed unexpectedly. Check the backend terminal.",
+        ) from error
+    finally:
+        execution_lock.release()
