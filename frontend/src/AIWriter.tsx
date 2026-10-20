@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
-
-type Language = 'python' | 'c' | 'cpp' | 'java'
+import type { AIWriterProps, Language } from './workspaceTypes'
 
 type GeneratedCode = {
   code: string
@@ -30,12 +29,15 @@ function isGeneratedCode(value: unknown): value is GeneratedCode {
   return (
     typeof result.code === 'string' &&
     result.code.trim().length > 0 &&
+    result.code.length <= 20000 &&
     typeof result.explanation === 'string' &&
     result.explanation.trim().length > 0
   )
 }
 
-export default function AIWriter() {
+export default function AIWriter({
+  onOpenCompiler,
+}: Partial<AIWriterProps>) {
   const [language, setLanguage] = useState<Language>('python')
   const [prompt, setPrompt] = useState('')
   const [result, setResult] = useState<GenerationResult | null>(null)
@@ -271,26 +273,59 @@ export default function AIWriter() {
           >
             <h2>
               Generated{' '}
-              {languages.find((item) => item.value === result.language)?.label}
-              {' '}code
+              {languages.find(
+                (item) => item.value === result.language,
+              )?.label}{' '}
+              code
             </h2>
 
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => void copyCode()}
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 12,
+              }}
             >
-              Copy code
-            </button>
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => void copyCode()}
+              >
+                Copy code
+              </button>
+
+              <button
+                type="button"
+                className="primary-button"
+                disabled={!onOpenCompiler || generating}
+                onClick={() =>
+                  onOpenCompiler?.(
+                    result.language,
+                    result.output.code,
+                  )
+                }
+                style={{
+                  opacity: !onOpenCompiler || generating ? 0.55 : 1,
+                  cursor:
+                    !onOpenCompiler || generating
+                      ? 'not-allowed'
+                      : 'pointer',
+                }}
+              >
+                Open in Compiler
+              </button>
+            </div>
           </div>
 
           <p className="panel-description">
             AI-generated draft. This code has not been executed or tested.
+            Opening it in the compiler will not run it automatically.
           </p>
 
           {resultIsOutdated && (
             <p style={{ color: '#f2cc8f', fontSize: 13 }}>
               The prompt or language has changed. This is the previous result.
+              Open in Compiler transfers the code shown below.
             </p>
           )}
 

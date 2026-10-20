@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
 import Editor from '@monaco-editor/react'
-
-type Language = 'python' | 'c' | 'cpp' | 'java'
+import type { CompilerProps, Language } from './workspaceTypes'
 
 type ExecutionResult = {
   status:
@@ -99,38 +98,77 @@ const outputStyle = {
   overflow: 'auto',
 } as const
 
-export default function Compiler() {
+export default function Compiler({
+  transfer = null,
+  onTransferHandled,
+}: Partial<CompilerProps>) {
   const [language, setLanguage] = useState<Language>('python')
-
   const [drafts, setDrafts] = useState<Record<Language, string>>({
     ...starterCode,
   })
-
   const [inputs, setInputs] = useState<Record<Language, string>>({
     python: '',
     c: '',
     cpp: '',
     java: '',
   })
-
   const [results, setResults] = useState<
     Partial<Record<Language, SavedResult>>
   >({})
-
   const [running, setRunning] = useState(false)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const requestInProgress = useRef(false)
 
   const selected = languages.find((item) => item.value === language)!
   const savedResult = results[language]
+  const incomingLanguage = languages.find(
+    (item) => item.value === transfer?.language,
+  )
 
   const resultIsOutdated =
     savedResult !== undefined &&
     (savedResult.code !== drafts[language] ||
       savedResult.stdin !== inputs[language])
 
+  function acceptTransfer() {
+    if (!transfer || requestInProgress.current) {
+      return
+    }
+
+    const target = transfer.language
+
+    setDrafts((previous) => ({
+      ...previous,
+      [target]: transfer.code,
+    }))
+
+    setInputs((previous) => ({
+      ...previous,
+      [target]: '',
+    }))
+
+    setResults((previous) => {
+      const next = { ...previous }
+      delete next[target]
+      return next
+    })
+
+    setLanguage(target)
+    setError('')
+    setNotice(
+      'Generated code loaded. Add any required input, then click Run. Nothing has been executed.',
+    )
+    onTransferHandled?.()
+  }
+
+  function cancelTransfer() {
+    setNotice('Transfer cancelled. Your existing drafts were preserved.')
+    onTransferHandled?.()
+  }
+
   async function runCode() {
-    if (requestInProgress.current) {
+    if (requestInProgress.current || transfer) {
       return
     }
 
@@ -153,6 +191,7 @@ export default function Compiler() {
     requestInProgress.current = true
     setRunning(true)
     setError('')
+    setNotice('')
 
     setResults((previous) => {
       const next = { ...previous }
@@ -238,6 +277,61 @@ export default function Compiler() {
         Write and run Python, C, C++, and Java locally.
       </p>
 
+      {transfer && (
+        <section
+          className="notice"
+          aria-labelledby="transfer-heading"
+        >
+          <h2 id="transfer-heading">
+            Load generated {incomingLanguage?.label} code?
+          </h2>
+
+          <p>
+            This replaces your current {incomingLanguage?.label} draft
+            and clears its input and execution result. Other language
+            drafts will remain unchanged. The code will not run automatically.
+          </p>
+
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 12,
+              marginTop: 18,
+            }}
+          >
+            <button
+              type="button"
+              className="primary-button"
+              disabled={running}
+              onClick={acceptTransfer}
+            >
+              Replace draft and load
+            </button>
+
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={cancelTransfer}
+            >
+              Cancel — keep my draft
+            </button>
+          </div>
+
+          {running && (
+            <p className="panel-description">
+              Wait for the current execution to finish before loading code.
+            </p>
+          )}
+        </section>
+      )}
+
+      {notice && (
+        <p role="status" className="panel-description">
+          {notice}
+        </p>
+      )}
+
       <div
         style={{
           display: 'flex',
@@ -256,6 +350,7 @@ export default function Compiler() {
           onChange={(event) => {
             setLanguage(event.target.value as Language)
             setError('')
+            setNotice('')
           }}
           style={{
             padding: '10px 14px',
@@ -279,11 +374,12 @@ export default function Compiler() {
         <button
           type="button"
           className="primary-button"
-          disabled={running}
+          disabled={running || transfer !== null}
           onClick={() => void runCode()}
           style={{
-            opacity: running ? 0.55 : 1,
-            cursor: running ? 'not-allowed' : 'pointer',
+            opacity: running || transfer !== null ? 0.55 : 1,
+            cursor:
+              running || transfer !== null ? 'not-allowed' : 'pointer',
           }}
         >
           {running ? 'Running…' : `Run ${selected.label}`}
@@ -412,7 +508,6 @@ export default function Compiler() {
               {savedResult.result.compiler_output && (
                 <>
                   <h3 style={{ fontSize: 13 }}>Compiler messages</h3>
-
                   <pre style={{ ...outputStyle, color: '#f2cc8f' }}>
                     {savedResult.result.compiler_output}
                   </pre>
@@ -424,7 +519,6 @@ export default function Compiler() {
                   !savedResult.result.compiler_output) && (
                   <>
                     <h3 style={{ fontSize: 13 }}>Error output</h3>
-
                     <pre style={{ ...outputStyle, color: '#ffb4b4' }}>
                       {savedResult.result.stderr}
                     </pre>

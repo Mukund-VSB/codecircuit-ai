@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Compiler from './Compiler'
 import AIWriter from './AIWriter'
+import type { CompilerTransfer, Language } from './workspaceTypes'
 import './App.css'
 
 type Page =
@@ -56,6 +57,7 @@ function App() {
   const [page, setPage] = useState<Page>('Home')
   const [compilerOpened, setCompilerOpened] = useState(false)
   const [writerOpened, setWriterOpened] = useState(false)
+  const [transfer, setTransfer] = useState<CompilerTransfer | null>(null)
 
   function navigate(nextPage: Page) {
     if (nextPage === 'Compiler') {
@@ -67,6 +69,15 @@ function App() {
     }
 
     setPage(nextPage)
+  }
+
+  function openInCompiler(language: Language, code: string) {
+    setTransfer({
+      id: crypto.randomUUID(),
+      language,
+      code,
+    })
+    navigate('Compiler')
   }
 
   return (
@@ -164,7 +175,6 @@ function App() {
                   <h2 id="tools-heading">Your toolkit</h2>
                   <p>Choose where you want to begin.</p>
                 </div>
-
                 <span className="muted-label">04 TOOLS</span>
               </div>
 
@@ -245,13 +255,16 @@ function App() {
 
         {compilerOpened && (
           <div hidden={page !== 'Compiler'}>
-            <Compiler />
+            <Compiler
+              transfer={transfer}
+              onTransferHandled={() => setTransfer(null)}
+            />
           </div>
         )}
 
         {writerOpened && (
           <div hidden={page !== 'AI Writer'}>
-            <AIWriter />
+            <AIWriter onOpenCompiler={openInCompiler} />
           </div>
         )}
 
