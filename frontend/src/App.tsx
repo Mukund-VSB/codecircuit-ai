@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Compiler from './Compiler'
+import AIWriter from './AIWriter'
 import './App.css'
 
 type Page =
@@ -54,10 +55,15 @@ const pages: Page[] = [
 function App() {
   const [page, setPage] = useState<Page>('Home')
   const [compilerOpened, setCompilerOpened] = useState(false)
+  const [writerOpened, setWriterOpened] = useState(false)
 
   function navigate(nextPage: Page) {
     if (nextPage === 'Compiler') {
       setCompilerOpened(true)
+    }
+
+    if (nextPage === 'AI Writer') {
+      setWriterOpened(true)
     }
 
     setPage(nextPage)
@@ -243,36 +249,44 @@ function App() {
           </div>
         )}
 
-        {page !== 'Home' && page !== 'Compiler' && (
-          <section className="placeholder-page">
-            <span className="eyebrow">WORKSPACE</span>
-            <h1>{page}</h1>
-
-            <p>
-              {page === 'Settings'
-                ? 'Model selection, execution limits, and service checks will be configured here.'
-                : tools.find((tool) => tool.page === page)
-                    ?.description}
-            </p>
-
-            <div className="notice">
-              <h2>Screen ready for the next stage</h2>
-              <p>
-                Navigation is working. We will add this tool’s
-                interface and connect its functionality in the
-                upcoming steps.
-              </p>
-            </div>
-
-            <button
-              className="secondary-button"
-              type="button"
-              onClick={() => navigate('Home')}
-            >
-              ← Back to home
-            </button>
-          </section>
+        {writerOpened && (
+          <div hidden={page !== 'AI Writer'}>
+            <AIWriter />
+          </div>
         )}
+
+        {page !== 'Home' &&
+          page !== 'Compiler' &&
+          page !== 'AI Writer' && (
+            <section className="placeholder-page">
+              <span className="eyebrow">WORKSPACE</span>
+              <h1>{page}</h1>
+
+              <p>
+                {page === 'Settings'
+                  ? 'Model selection, execution limits, and service checks will be configured here.'
+                  : tools.find((tool) => tool.page === page)
+                      ?.description}
+              </p>
+
+              <div className="notice">
+                <h2>Screen ready for the next stage</h2>
+                <p>
+                  Navigation is working. We will add this tool’s
+                  interface and connect its functionality in the
+                  upcoming steps.
+                </p>
+              </div>
+
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => navigate('Home')}
+              >
+                ← Back to home
+              </button>
+            </section>
+          )}
 
         <footer className="page-footer">
           LocalCodeAI

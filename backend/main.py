@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from threading import Lock
 from typing import Literal
@@ -5,6 +6,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from backend.ai_service import GeneratedCode, generate_code
 from runner.java_runner import run_java
 from runner.native_runner import run_native
 from runner.python_runner import run_python
@@ -12,6 +14,7 @@ from runner.python_runner import run_python
 
 logger = logging.getLogger("uvicorn.error")
 execution_lock = Lock()
+generation_lock = asyncio.Lock()
 
 app = FastAPI(
     title="LocalCodeAI API",
@@ -45,6 +48,11 @@ class ExecutionResult(BaseModel):
     stderr: str
     output_limited: bool
     compiler_output: str = ""
+
+
+class GenerationRequest(BaseModel):
+    language: Literal["python", "c", "cpp", "java"] = "python"
+    prompt: str = Field(min_length=1, max_length=3000)
 
 
 @app.get("/api/health")
@@ -102,3 +110,42 @@ def execute(request: ExecutionRequest):
 
     finally:
         execution_lock.release()
+
+
+@app.post("/api/generate", response_model=GeneratedCode)
+async def generate(request: GenerationRequest):
+    if not request.prompt.strip():
+        raise HTTPException(
+            status_code=422,
+            detail="Please describe the code you want to generate.",
+        )
+
+    if generation_lock.locked():
+        raise HTTPException(
+            status_code=409,
+            detail="The AI is generating another response. Try again shortly.",
+        )
+
+    async with generation_lock:
+        try:
+            return await generate_code(
+                request.language,
+                request.prompt.strip(),
+            )
+
+        except RuntimeError as error:
+            logger.exception("AI generation failed")
+            raise HTTPException(
+                status_code=503,
+                detail=str(error),
+            ) from error
+
+        except Exception as error:
+            logger.exception("Unexpected AI generation failure")
+            raise HTTPException(
+                status_code=500,
+                detail=(
+                    "AI generation failed unexpectedly. "
+                    "Check the backend terminal."
+                ),
+            ) from error

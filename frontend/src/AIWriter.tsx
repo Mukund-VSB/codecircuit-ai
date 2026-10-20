@@ -1,0 +1,337 @@
+import { useRef, useState } from 'react'
+
+type Language = 'python' | 'c' | 'cpp' | 'java'
+
+type GeneratedCode = {
+  code: string
+  explanation: string
+}
+
+type GenerationResult = {
+  language: Language
+  prompt: string
+  output: GeneratedCode
+}
+
+const languages: { value: Language; label: string }[] = [
+  { value: 'python', label: 'Python' },
+  { value: 'c', label: 'C' },
+  { value: 'cpp', label: 'C++' },
+  { value: 'java', label: 'Java' },
+]
+
+function isGeneratedCode(value: unknown): value is GeneratedCode {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+
+  const result = value as Record<string, unknown>
+
+  return (
+    typeof result.code === 'string' &&
+    result.code.trim().length > 0 &&
+    typeof result.explanation === 'string' &&
+    result.explanation.trim().length > 0
+  )
+}
+
+export default function AIWriter() {
+  const [language, setLanguage] = useState<Language>('python')
+  const [prompt, setPrompt] = useState('')
+  const [result, setResult] = useState<GenerationResult | null>(null)
+  const [generating, setGenerating] = useState(false)
+  const [error, setError] = useState('')
+  const [copyMessage, setCopyMessage] = useState('')
+  const requestInProgress = useRef(false)
+
+  const resultIsOutdated =
+    result !== null &&
+    (result.language !== language || result.prompt !== prompt.trim())
+
+  async function generate() {
+    if (requestInProgress.current) {
+      return
+    }
+
+    const submittedPrompt = prompt.trim()
+    const submittedLanguage = language
+
+    if (!submittedPrompt) {
+      setError('Describe the program you want to generate.')
+      return
+    }
+
+    if (submittedPrompt.length > 3000) {
+      setError('Keep your prompt within 3,000 characters.')
+      return
+    }
+
+    requestInProgress.current = true
+    setGenerating(true)
+    setError('')
+    setCopyMessage('')
+
+    const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort(), 210000)
+
+    try {
+      const response = await fetch('/api/generate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          language: submittedLanguage,
+          prompt: submittedPrompt,
+        }),
+        signal: controller.signal,
+      })
+
+      const data: unknown = await response.json().catch(() => null)
+
+      if (!response.ok) {
+        let message = `Generation failed with status ${response.status}.`
+
+        if (typeof data === 'object' && data !== null && 'detail' in data) {
+          if (typeof data.detail === 'string') {
+            message = data.detail
+          } else if (response.status === 422) {
+            message = 'The backend rejected the prompt or language.'
+          }
+        }
+
+        throw new Error(message)
+      }
+
+      if (!isGeneratedCode(data)) {
+        throw new Error('The backend returned an unexpected response.')
+      }
+
+      setResult({
+        language: submittedLanguage,
+        prompt: submittedPrompt,
+        output: data,
+      })
+    } catch (caught: unknown) {
+      if (controller.signal.aborted) {
+        setError(
+          'The request timed out. Ollama may still be processing it. Wait before retrying.',
+        )
+      } else if (caught instanceof TypeError) {
+        setError(
+          'Could not reach the backend. Check the backend and frontend terminals.',
+        )
+      } else {
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : 'An unexpected error occurred.',
+        )
+      }
+    } finally {
+      window.clearTimeout(timeout)
+      requestInProgress.current = false
+      setGenerating(false)
+    }
+  }
+
+  async function copyCode() {
+    if (!result) {
+      return
+    }
+
+    try {
+      await navigator.clipboard.writeText(result.output.code)
+      setCopyMessage('Code copied.')
+    } catch {
+      setCopyMessage(
+        'Clipboard access failed. Select the code and copy it manually.',
+      )
+    }
+  }
+
+  return (
+    <section style={{ padding: '32px 0' }}>
+      <span className="eyebrow">LOCAL AI ASSISTANT</span>
+      <h1 style={{ marginBottom: 8 }}>AI Writer</h1>
+
+      <p style={{ color: '#acb7cd', lineHeight: 1.7 }}>
+        Describe a program and generate code using your local coding model.
+      </p>
+
+      <section className="panel" style={{ marginTop: 24 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 16,
+            marginBottom: 20,
+          }}
+        >
+          <label htmlFor="writer-language">Language</label>
+
+          <select
+            id="writer-language"
+            value={language}
+            disabled={generating}
+            onChange={(event) => {
+              setLanguage(event.target.value as Language)
+              setError('')
+            }}
+            style={{
+              padding: '10px 14px',
+              borderRadius: 8,
+              border: '1px solid #40506b',
+              background: '#172135',
+              color: '#eef2fc',
+            }}
+          >
+            {languages.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <label
+          htmlFor="writer-prompt"
+          style={{ display: 'block', marginBottom: 12 }}
+        >
+          What should the program do?
+        </label>
+
+        <textarea
+          id="writer-prompt"
+          value={prompt}
+          disabled={generating}
+          maxLength={3000}
+          onChange={(event) => {
+            setPrompt(event.target.value)
+            setError('')
+          }}
+          placeholder="Example: Read two integers on separate lines and print their sum."
+          style={{
+            width: '100%',
+            minHeight: 160,
+            resize: 'vertical',
+            padding: 14,
+            borderRadius: 8,
+            border: '1px solid #40506b',
+            background: '#0d1119',
+            color: '#eef2fc',
+            lineHeight: 1.7,
+          }}
+        />
+
+        <p className="panel-description">
+          {prompt.length}/3,000 characters. Single-file programs using
+          standard libraries.
+        </p>
+
+        <button
+          type="button"
+          className="primary-button"
+          disabled={generating || !prompt.trim()}
+          onClick={() => void generate()}
+          style={{
+            opacity: generating || !prompt.trim() ? 0.55 : 1,
+            cursor:
+              generating || !prompt.trim() ? 'not-allowed' : 'pointer',
+          }}
+        >
+          {generating ? 'Generating…' : 'Generate code'}
+        </button>
+
+        {generating && (
+          <p role="status" className="panel-description">
+            Your local model is generating a response. The first request
+            may take longer while the model loads.
+          </p>
+        )}
+
+        {error && (
+          <p role="alert" style={{ color: '#ffb4b4', lineHeight: 1.7 }}>
+            {error}
+          </p>
+        )}
+      </section>
+
+      {result && (
+        <section className="panel" style={{ marginTop: 24 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 16,
+            }}
+          >
+            <h2>
+              Generated{' '}
+              {languages.find((item) => item.value === result.language)?.label}
+              {' '}code
+            </h2>
+
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => void copyCode()}
+            >
+              Copy code
+            </button>
+          </div>
+
+          <p className="panel-description">
+            AI-generated draft. This code has not been executed or tested.
+          </p>
+
+          {resultIsOutdated && (
+            <p style={{ color: '#f2cc8f', fontSize: 13 }}>
+              The prompt or language has changed. This is the previous result.
+            </p>
+          )}
+
+          {copyMessage && (
+            <p role="status" className="panel-description">
+              {copyMessage}
+            </p>
+          )}
+
+          <pre
+            tabIndex={0}
+            aria-label="Generated source code"
+            style={{
+              padding: 18,
+              border: '1px solid #344362',
+              borderRadius: 8,
+              background: '#0d1119',
+              color: '#dce6ff',
+              whiteSpace: 'pre-wrap',
+              overflowWrap: 'anywhere',
+              maxHeight: 500,
+              overflow: 'auto',
+              lineHeight: 1.7,
+            }}
+          >
+            <code>{result.output.code}</code>
+          </pre>
+
+          <h3 style={{ fontSize: 16 }}>Explanation</h3>
+
+          <p
+            style={{
+              color: '#acb7cd',
+              lineHeight: 1.8,
+              whiteSpace: 'pre-wrap',
+            }}
+          >
+            {result.output.explanation}
+          </p>
+        </section>
+      )}
+    </section>
+  )
+}
