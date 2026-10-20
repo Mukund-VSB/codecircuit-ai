@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import Editor from '@monaco-editor/react'
+import { usePersistentState } from './usePersistentState'
 import type { CompilerProps, Language } from './workspaceTypes'
 
 type ExecutionResult = {
@@ -59,6 +60,13 @@ int main() {
 `,
 }
 
+const emptyInputs: Record<Language, string> = {
+  python: '',
+  c: '',
+  cpp: '',
+  java: '',
+}
+
 const statusLabels: Record<ExecutionResult['status'], string> = {
   completed: 'Completed',
   compile_error: 'Compilation failed',
@@ -66,6 +74,24 @@ const statusLabels: Record<ExecutionResult['status'], string> = {
   timeout: 'Time limit exceeded',
   output_limit: 'Output limit reached',
   memory_limit: 'Memory limit exceeded',
+}
+
+function isLanguage(value: unknown): value is Language {
+  return languages.some((item) => item.value === value)
+}
+
+function isLanguageMap(
+  value: unknown,
+): value is Record<Language, string> {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+
+  const record = value as Record<string, unknown>
+
+  return languages.every(
+    (item) => typeof record[item.value] === 'string',
+  )
 }
 
 function isExecutionResult(value: unknown): value is ExecutionResult {
@@ -102,16 +128,27 @@ export default function Compiler({
   transfer = null,
   onTransferHandled,
 }: Partial<CompilerProps>) {
-  const [language, setLanguage] = useState<Language>('python')
-  const [drafts, setDrafts] = useState<Record<Language, string>>({
-    ...starterCode,
-  })
-  const [inputs, setInputs] = useState<Record<Language, string>>({
-    python: '',
-    c: '',
-    cpp: '',
-    java: '',
-  })
+  const [language, setLanguage, languageStorageError] =
+    usePersistentState<Language>(
+      'localcodeai.compiler.language.v1',
+      'python',
+      isLanguage,
+    )
+
+  const [drafts, setDrafts, draftStorageError] =
+    usePersistentState<Record<Language, string>>(
+      'localcodeai.compiler.drafts.v1',
+      starterCode,
+      isLanguageMap,
+    )
+
+  const [inputs, setInputs, inputStorageError] =
+    usePersistentState<Record<Language, string>>(
+      'localcodeai.compiler.inputs.v1',
+      emptyInputs,
+      isLanguageMap,
+    )
+
   const [results, setResults] = useState<
     Partial<Record<Language, SavedResult>>
   >({})
@@ -124,6 +161,14 @@ export default function Compiler({
   const savedResult = results[language]
   const incomingLanguage = languages.find(
     (item) => item.value === transfer?.language,
+  )
+
+  const storageErrors = Array.from(
+    new Set(
+      [languageStorageError, draftStorageError, inputStorageError].filter(
+        Boolean,
+      ),
+    ),
   )
 
   const resultIsOutdated =
@@ -142,18 +187,12 @@ export default function Compiler({
       ...previous,
       [target]: transfer.code,
     }))
-
-    setInputs((previous) => ({
-      ...previous,
-      [target]: '',
-    }))
-
+    setInputs((previous) => ({ ...previous, [target]: '' }))
     setResults((previous) => {
       const next = { ...previous }
       delete next[target]
       return next
     })
-
     setLanguage(target)
     setError('')
     setNotice(
@@ -192,7 +231,6 @@ export default function Compiler({
     setRunning(true)
     setError('')
     setNotice('')
-
     setResults((previous) => {
       const next = { ...previous }
       delete next[submittedLanguage]
@@ -205,9 +243,7 @@ export default function Compiler({
     try {
       const response = await fetch('/api/execute', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           language: submittedLanguage,
           code: submittedCode,
@@ -273,25 +309,27 @@ export default function Compiler({
       <span className="eyebrow">CODE WORKSPACE</span>
       <h1 style={{ marginBottom: 8 }}>Compiler</h1>
 
-      <p style={{ color: '#acb7cd', lineHeight: 1.7 }}>
+      <p className="panel-description">
         Write and run Python, C, C++, and Java locally.
+        Drafts and inputs are saved in this browser when storage is available.
       </p>
 
+      {storageErrors.map((message) => (
+        <p key={message} role="alert" style={{ color: '#f2cc8f' }}>
+          {message}
+        </p>
+      ))}
+
       {transfer && (
-        <section
-          className="notice"
-          aria-labelledby="transfer-heading"
-        >
+        <section className="notice" aria-labelledby="transfer-heading">
           <h2 id="transfer-heading">
             Load generated {incomingLanguage?.label} code?
           </h2>
-
           <p>
             This replaces your current {incomingLanguage?.label} draft
             and clears its input and execution result. Other language
             drafts will remain unchanged. The code will not run automatically.
           </p>
-
           <div
             style={{
               display: 'flex',
@@ -308,7 +346,6 @@ export default function Compiler({
             >
               Replace draft and load
             </button>
-
             <button
               type="button"
               className="secondary-button"
@@ -317,7 +354,6 @@ export default function Compiler({
               Cancel — keep my draft
             </button>
           </div>
-
           {running && (
             <p className="panel-description">
               Wait for the current execution to finish before loading code.
@@ -327,9 +363,7 @@ export default function Compiler({
       )}
 
       {notice && (
-        <p role="status" className="panel-description">
-          {notice}
-        </p>
+        <p role="status" className="panel-description">{notice}</p>
       )}
 
       <div
@@ -342,7 +376,6 @@ export default function Compiler({
         }}
       >
         <label htmlFor="compiler-language">Language</label>
-
         <select
           id="compiler-language"
           value={language}
@@ -388,8 +421,7 @@ export default function Compiler({
 
       {language === 'java' && (
         <p className="panel-description">
-          Java programs must use public class Main without a package
-          declaration.
+          Java programs must use public class Main without a package declaration.
         </p>
       )}
 
@@ -430,15 +462,11 @@ export default function Compiler({
 
       <div className="bottom-grid">
         <section className="panel">
-          <h2>
-            <label htmlFor="standard-input">Standard input</label>
-          </h2>
-
+          <h2><label htmlFor="standard-input">Standard input</label></h2>
           <p className="panel-description">
             Supply all input before running. Interactive prompts are
             not supported yet.
           </p>
-
           <textarea
             id="standard-input"
             value={inputs[language]}
@@ -487,20 +515,17 @@ export default function Compiler({
                 {savedResult.result.exit_code !== null &&
                   ` · Exit code ${savedResult.result.exit_code}`}
               </p>
-
               <p className="panel-description">
                 Stage: {savedResult.result.stage}
               </p>
 
               {resultIsOutdated && (
                 <p style={{ color: '#f2cc8f', fontSize: 13 }}>
-                  Code or input has changed. Run again to update this
-                  result.
+                  Code or input has changed. Run again to update this result.
                 </p>
               )}
 
               <h3 style={{ fontSize: 13 }}>Standard output</h3>
-
               <pre style={{ ...outputStyle, color: '#dce6ff' }}>
                 {savedResult.result.stdout || '(No output)'}
               </pre>
@@ -530,6 +555,7 @@ export default function Compiler({
           {!running && !savedResult && !error && (
             <p className="panel-description">
               Click Run {selected.label} to execute your code.
+              Previous execution results are not restored after a reload.
             </p>
           )}
         </section>
@@ -537,7 +563,7 @@ export default function Compiler({
 
       <p className="panel-description">
         Execution limit: 5 seconds. Compilation limit: 15 seconds.
-        Drafts are not saved across page reloads.
+        Browser storage is not a backup; keep separate copies of important code.
       </p>
     </section>
   )
