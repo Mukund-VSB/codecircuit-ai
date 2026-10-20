@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Compiler from './Compiler'
 import AIWriter from './AIWriter'
 import Reviewer from './Reviewer'
+import Practice from './Practice'
 import type { CompilerTransfer, Language } from './workspaceTypes'
 import './App.css'
 
@@ -59,6 +60,7 @@ function App() {
   const [compilerOpened, setCompilerOpened] = useState(false)
   const [writerOpened, setWriterOpened] = useState(false)
   const [reviewerOpened, setReviewerOpened] = useState(false)
+  const [practiceOpened, setPracticeOpened] = useState(false)
   const [transfer, setTransfer] = useState<CompilerTransfer | null>(null)
 
   function navigate(nextPage: Page) {
@@ -72,6 +74,10 @@ function App() {
 
     if (nextPage === 'Reviewer') {
       setReviewerOpened(true)
+    }
+
+    if (nextPage === 'Practice') {
+      setPracticeOpened(true)
     }
 
     setPage(nextPage)
@@ -282,22 +288,26 @@ function App() {
           </div>
         )}
 
-        {(page === 'Practice' || page === 'Settings') && (
+        {practiceOpened && (
+          <div hidden={page !== 'Practice'}>
+            <Practice />
+          </div>
+        )}
+
+        {page === 'Settings' && (
           <section className="placeholder-page">
             <span className="eyebrow">WORKSPACE</span>
-            <h1>{page}</h1>
+            <h1>Settings</h1>
 
             <p>
-              {page === 'Settings'
-                ? 'Model selection, execution limits, and service checks will be configured here.'
-                : 'Solve coding questions and learn from test results.'}
+              Model selection, execution limits, and service checks
+              will be configured here.
             </p>
 
             <div className="notice">
               <h2>Screen ready for the next stage</h2>
               <p>
-                Navigation is working. We will add this tool’s interface
-                and connect its functionality in the upcoming steps.
+                Settings will be connected in an upcoming step.
               </p>
             </div>
 
