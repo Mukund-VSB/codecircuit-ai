@@ -1,7 +1,11 @@
 import { useRef, useState } from 'react'
 import Editor from '@monaco-editor/react'
 import { usePersistentState } from './usePersistentState'
-import type { CompilerProps, Language } from './workspaceTypes'
+import type {
+  CompilerProps,
+  Language,
+  ProjectReference,
+} from './workspaceTypes'
 
 type ExecutionResult = {
   status:
@@ -37,24 +41,24 @@ const languages: {
 ]
 
 const starterCode: Record<Language, string> = {
-  python: 'print("Hello from LocalCodeAI!")\n',
+  python: 'print("Hello from CodeCircuit.AI!")\n',
   c: `#include <stdio.h>
 
 int main(void) {
-    printf("Hello from LocalCodeAI!\\n");
+    printf("Hello from CodeCircuit.AI!\\n");
     return 0;
 }
 `,
   cpp: `#include <iostream>
 
 int main() {
-    std::cout << "Hello from LocalCodeAI!" << std::endl;
+    std::cout << "Hello from CodeCircuit.AI!" << std::endl;
     return 0;
 }
 `,
   java: `public class Main {
     public static void main(String[] args) {
-        System.out.println("Hello from LocalCodeAI!");
+        System.out.println("Hello from CodeCircuit.AI!");
     }
 }
 `,
@@ -149,9 +153,14 @@ export default function Compiler({
       isLanguageMap,
     )
 
+  const [projects, setProjects] = useState<
+    Partial<Record<Language, ProjectReference>>
+  >({})
+
   const [results, setResults] = useState<
     Partial<Record<Language, SavedResult>>
   >({})
+
   const [running, setRunning] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -159,6 +168,8 @@ export default function Compiler({
 
   const selected = languages.find((item) => item.value === language)!
   const savedResult = results[language]
+  const activeProject = projects[language]
+
   const incomingLanguage = languages.find(
     (item) => item.value === transfer?.language,
   )
@@ -182,22 +193,45 @@ export default function Compiler({
     }
 
     const target = transfer.language
+    const incomingProject = transfer.project
 
     setDrafts((previous) => ({
       ...previous,
       [target]: transfer.code,
     }))
-    setInputs((previous) => ({ ...previous, [target]: '' }))
+
+    setInputs((previous) => ({
+      ...previous,
+      [target]: transfer.stdin ?? '',
+    }))
+
+    setProjects((previous) => {
+      const next = { ...previous }
+
+      if (incomingProject) {
+        next[target] = { ...incomingProject }
+      } else {
+        delete next[target]
+      }
+
+      return next
+    })
+
     setResults((previous) => {
       const next = { ...previous }
       delete next[target]
       return next
     })
+
     setLanguage(target)
     setError('')
+
     setNotice(
-      'Generated code loaded. Add any required input, then click Run. Nothing has been executed.',
+      incomingProject
+        ? `Opened "${incomingProject.name}", version ${incomingProject.version}. Nothing has been executed.`
+        : 'Generated code loaded. Add any required input, then click Run. Nothing has been executed.',
     )
+
     onTransferHandled?.()
   }
 
@@ -231,6 +265,7 @@ export default function Compiler({
     setRunning(true)
     setError('')
     setNotice('')
+
     setResults((previous) => {
       const next = { ...previous }
       delete next[submittedLanguage]
@@ -323,13 +358,21 @@ export default function Compiler({
       {transfer && (
         <section className="notice" aria-labelledby="transfer-heading">
           <h2 id="transfer-heading">
-            Load generated {incomingLanguage?.label} code?
+            {transfer.project
+              ? `Open "${transfer.project.name}"?`
+              : `Load generated ${incomingLanguage?.label} code?`}
           </h2>
+
           <p>
             This replaces your current {incomingLanguage?.label} draft
-            and clears its input and execution result. Other language
-            drafts will remain unchanged. The code will not run automatically.
+            and clears its execution result. Other language drafts
+            remain unchanged.
+            {transfer.project
+              ? ' The saved project input will also be loaded.'
+              : ' Input for this language will be cleared.'}
+            {' '}The code will not run automatically.
           </p>
+
           <div
             style={{
               display: 'flex',
@@ -346,6 +389,7 @@ export default function Compiler({
             >
               Replace draft and load
             </button>
+
             <button
               type="button"
               className="secondary-button"
@@ -354,6 +398,7 @@ export default function Compiler({
               Cancel — keep my draft
             </button>
           </div>
+
           {running && (
             <p className="panel-description">
               Wait for the current execution to finish before loading code.
@@ -363,7 +408,20 @@ export default function Compiler({
       )}
 
       {notice && (
-        <p role="status" className="panel-description">{notice}</p>
+        <p role="status" className="panel-description">
+          {notice}
+        </p>
+      )}
+
+      {activeProject && (
+        <section className="panel" style={{ marginTop: 20 }}>
+          <h2>{activeProject.name}</h2>
+          <p className="panel-description">
+            Opened from database · Version {activeProject.version}.
+            Edits change the browser draft only. Database saving will
+            be connected in the next stage.
+          </p>
+        </section>
       )}
 
       <div
@@ -376,6 +434,7 @@ export default function Compiler({
         }}
       >
         <label htmlFor="compiler-language">Language</label>
+
         <select
           id="compiler-language"
           value={language}
@@ -462,11 +521,14 @@ export default function Compiler({
 
       <div className="bottom-grid">
         <section className="panel">
-          <h2><label htmlFor="standard-input">Standard input</label></h2>
+          <h2>
+            <label htmlFor="standard-input">Standard input</label>
+          </h2>
           <p className="panel-description">
             Supply all input before running. Interactive prompts are
             not supported yet.
           </p>
+
           <textarea
             id="standard-input"
             value={inputs[language]}
@@ -515,6 +577,7 @@ export default function Compiler({
                 {savedResult.result.exit_code !== null &&
                   ` · Exit code ${savedResult.result.exit_code}`}
               </p>
+
               <p className="panel-description">
                 Stage: {savedResult.result.stage}
               </p>

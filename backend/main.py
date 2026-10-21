@@ -2,6 +2,7 @@ import asyncio
 import logging
 from threading import Lock
 from typing import Literal
+from uuid import UUID
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -15,6 +16,19 @@ from backend.practice_models import (
 )
 from backend.practice_questions import get_question, list_questions
 from backend.practice_service import evaluate_submission
+from backend.project_models import (
+    ProjectCreate,
+    ProjectDetail,
+    ProjectSummary,
+    ProjectUpdate,
+)
+from backend.project_service import (
+    ProjectConflictError,
+    create_project,
+    get_project,
+    list_projects,
+    update_project,
+)
 from backend.readiness_service import ReadinessResult, get_readiness
 from backend.review_models import ReviewRequest, ReviewResult
 from backend.review_service import review_code
@@ -29,7 +43,7 @@ execution_lock = Lock()
 ai_lock = asyncio.Lock()
 
 app = FastAPI(
-    title="LocalCodeAI API",
+    title="CodeCircuit.AI API",
     description="Local backend for the coding workspace.",
     version="0.1.0",
 )
@@ -71,7 +85,7 @@ class GenerationRequest(BaseModel):
 def health():
     return {
         "status": "ok",
-        "service": "LocalCodeAI backend",
+        "service": "CodeCircuit.AI backend",
         "version": "0.1.0",
     }
 
@@ -262,3 +276,87 @@ def practice_submit(request: PracticeSubmission):
 
     finally:
         execution_lock.release()
+
+
+@app.get(
+    "/api/projects",
+    response_model=list[ProjectSummary],
+)
+def projects_list():
+    try:
+        return list_projects()
+    except RuntimeError as error:
+        logger.exception("Could not list projects")
+        raise HTTPException(
+            status_code=503,
+            detail=str(error),
+        ) from error
+
+
+@app.post(
+    "/api/projects",
+    response_model=ProjectDetail,
+    status_code=201,
+)
+def projects_create(request: ProjectCreate):
+    try:
+        return create_project(request)
+    except RuntimeError as error:
+        logger.exception("Could not create project")
+        raise HTTPException(
+            status_code=503,
+            detail=str(error),
+        ) from error
+
+
+@app.get(
+    "/api/projects/{project_id}",
+    response_model=ProjectDetail,
+)
+def projects_get(project_id: UUID):
+    try:
+        project = get_project(str(project_id))
+    except RuntimeError as error:
+        logger.exception("Could not load project")
+        raise HTTPException(
+            status_code=503,
+            detail=str(error),
+        ) from error
+
+    if project is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Project not found.",
+        )
+
+    return project
+
+
+@app.put(
+    "/api/projects/{project_id}",
+    response_model=ProjectDetail,
+)
+def projects_update(project_id: UUID, request: ProjectUpdate):
+    try:
+        project = update_project(str(project_id), request)
+
+    except ProjectConflictError as error:
+        raise HTTPException(
+            status_code=409,
+            detail=str(error),
+        ) from error
+
+    except RuntimeError as error:
+        logger.exception("Could not update project")
+        raise HTTPException(
+            status_code=503,
+            detail=str(error),
+        ) from error
+
+    if project is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Project not found.",
+        )
+
+    return project

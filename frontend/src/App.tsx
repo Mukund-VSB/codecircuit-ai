@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Compiler from './Compiler'
 import AIWriter from './AIWriter'
 import Reviewer from './Reviewer'
 import Practice from './Practice'
 import ServiceReadiness from './ServiceReadiness'
+import RecentProjects from './RecentProjects'
+import { getProject } from './projectApi'
 import type { CompilerTransfer, Language } from './workspaceTypes'
 import './App.css'
 
@@ -63,8 +65,14 @@ function App() {
   const [reviewerOpened, setReviewerOpened] = useState(false)
   const [practiceOpened, setPracticeOpened] = useState(false)
   const [transfer, setTransfer] = useState<CompilerTransfer | null>(null)
+  const [loadingProject, setLoadingProject] = useState(false)
+  const [projectError, setProjectError] = useState('')
+  const navigationVersion = useRef(0)
+  const projectRequestInProgress = useRef(false)
 
   function navigate(nextPage: Page) {
+    navigationVersion.current += 1
+
     if (nextPage === 'Compiler') setCompilerOpened(true)
     if (nextPage === 'AI Writer') setWriterOpened(true)
     if (nextPage === 'Reviewer') setReviewerOpened(true)
@@ -81,6 +89,52 @@ function App() {
     })
 
     navigate('Compiler')
+  }
+
+  async function openSavedProject(id: string) {
+    if (projectRequestInProgress.current) {
+      return
+    }
+
+    projectRequestInProgress.current = true
+    setLoadingProject(true)
+    setProjectError('')
+
+    const startedAtNavigation = navigationVersion.current
+
+    try {
+      const project = await getProject(id)
+
+      // Do not interrupt the user if they navigated elsewhere while loading.
+      if (navigationVersion.current !== startedAtNavigation) {
+        return
+      }
+
+      setTransfer({
+        id: crypto.randomUUID(),
+        language: project.language,
+        code: project.code,
+        stdin: project.stdin,
+        project: {
+          id: project.id,
+          name: project.name,
+          version: project.version,
+        },
+      })
+
+      navigate('Compiler')
+    } catch (caught: unknown) {
+      if (navigationVersion.current === startedAtNavigation) {
+        setProjectError(
+          caught instanceof Error
+            ? caught.message
+            : 'Could not open the saved project.',
+        )
+      }
+    } finally {
+      projectRequestInProgress.current = false
+      setLoadingProject(false)
+    }
   }
 
   return (
@@ -103,7 +157,6 @@ function App() {
           >
             C
           </span>
-
           <span>
             CodeCircuit<span className="brand-accent">.AI</span>
           </span>
@@ -187,7 +240,6 @@ function App() {
                   <h2 id="tools-heading">Your toolkit</h2>
                   <p>Choose where you want to begin.</p>
                 </div>
-
                 <span className="muted-label">04 TOOLS</span>
               </div>
 
@@ -220,25 +272,26 @@ function App() {
               </div>
             </section>
 
+            {loadingProject && (
+              <p role="status" className="panel-description">
+                Loading the saved project…
+              </p>
+            )}
+
+            {projectError && (
+              <p role="alert" style={{ color: '#ffb4b4', lineHeight: 1.8 }}>
+                {projectError}
+              </p>
+            )}
+
             <div className="bottom-grid">
-              <section
-                className="panel"
-                aria-labelledby="recent-heading"
-              >
-                <h2 id="recent-heading">Recent projects</h2>
-
-                <div className="empty-state">
-                  <span className="empty-icon" aria-hidden="true">
-                    ⌘
-                  </span>
-                  <h3>A fresh start</h3>
-                  <p>
-                    Your saved projects will appear here once
-                    project storage is connected.
-                  </p>
-                </div>
-              </section>
-
+              <RecentProjects
+                onOpenProject={
+                  loadingProject
+                    ? undefined
+                    : (id) => void openSavedProject(id)
+                }
+              />
               <ServiceReadiness />
             </div>
           </>
