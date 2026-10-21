@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Editor from '@monaco-editor/react'
+import { usePersistentState } from './usePersistentState'
 import type { Language } from './workspaceTypes'
 
 type QuestionSummary = {
@@ -92,6 +93,21 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+function isLanguage(value: unknown): value is Language {
+  return languages.some((item) => item.value === value)
+}
+
+function isQuestionId(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 100
+}
+
+function isDrafts(value: unknown): value is Record<string, string> {
+  return (
+    isObject(value) &&
+    Object.values(value).every((item) => typeof item === 'string')
+  )
+}
+
 function isSummary(value: unknown): value is QuestionSummary {
   return (
     isObject(value) &&
@@ -125,9 +141,7 @@ function isQuestion(value: unknown): value is Question {
     ) &&
     Array.isArray(item.supported_languages) &&
     item.supported_languages.length > 0 &&
-    item.supported_languages.every((entry) =>
-      languages.some((language) => language.value === entry),
-    )
+    item.supported_languages.every(isLanguage)
   )
 }
 
@@ -136,24 +150,48 @@ function isVerdict(value: unknown): value is Verdict {
 }
 
 function isResult(value: unknown): value is PracticeResult {
+  if (!isObject(value)) {
+    return false
+  }
+
   return (
-    isObject(value) &&
-    typeof value.question_id === 'string' &&
-    languages.some((item) => item.value === value.language) &&
+    isQuestionId(value.question_id) &&
+    isLanguage(value.language) &&
     (value.mode === 'samples' || value.mode === 'submit') &&
     isVerdict(value.verdict) &&
     typeof value.passed_tests === 'number' &&
+    Number.isInteger(value.passed_tests) &&
+    value.passed_tests >= 0 &&
     typeof value.total_tests === 'number' &&
+    Number.isInteger(value.total_tests) &&
+    value.total_tests > 0 &&
+    value.passed_tests <= value.total_tests &&
     typeof value.passed_percentage === 'number' &&
+    Number.isFinite(value.passed_percentage) &&
+    value.passed_percentage >= 0 &&
+    value.passed_percentage <= 100 &&
     typeof value.feedback === 'string' &&
     Array.isArray(value.tests) &&
+    value.tests.length === value.total_tests &&
     value.tests.every(
       (test) =>
         isObject(test) &&
         typeof test.number === 'number' &&
+        Number.isInteger(test.number) &&
+        test.number > 0 &&
         isVerdict(test.verdict) &&
         typeof test.sample === 'boolean',
     )
+  )
+}
+
+function isSavedResult(value: unknown): value is SavedResult | null {
+  return (
+    value === null ||
+    (isObject(value) &&
+      typeof value.code === 'string' &&
+      value.code.length <= 20000 &&
+      isResult(value.result))
   )
 }
 
@@ -185,23 +223,66 @@ const selectStyle = {
 
 export default function Practice() {
   const [questions, setQuestions] = useState<QuestionSummary[]>([])
-  const [questionId, setQuestionId] = useState('')
   const [question, setQuestion] = useState<Question | null>(null)
-  const [language, setLanguage] = useState<Language>('python')
-  const [drafts, setDrafts] = useState<Record<string, string>>({})
-  const [savedResult, setSavedResult] = useState<SavedResult | null>(null)
-  const [loading, setLoading] = useState(true)
+
+  const [questionId, setQuestionId, questionStorageError] =
+    usePersistentState<string>(
+      'localcodeai.practice.question.v1',
+      '',
+      isQuestionId,
+    )
+
+  const [language, setLanguage, languageStorageError] =
+    usePersistentState<Language>(
+      'localcodeai.practice.language.v1',
+      'python',
+      isLanguage,
+    )
+
+  const [drafts, setDrafts, draftStorageError] =
+    usePersistentState<Record<string, string>>(
+      'localcodeai.practice.drafts.v1',
+      {},
+      isDrafts,
+    )
+
+  const [savedResult, setSavedResult, resultStorageError] =
+    usePersistentState<SavedResult | null>(
+      'localcodeai.practice.result.v1',
+      null,
+      isSavedResult,
+    )
+
+  const [listLoading, setListLoading] = useState(true)
+  const [questionLoading, setQuestionLoading] = useState(false)
   const [running, setRunning] = useState(false)
-  const [error, setError] = useState('')
+  const [listError, setListError] = useState('')
+  const [questionError, setQuestionError] = useState('')
+  const [submissionError, setSubmissionError] = useState('')
   const [reload, setReload] = useState(0)
   const requestInProgress = useRef(false)
 
+  const loading = listLoading || questionLoading
+
+  const storageErrors = Array.from(
+    new Set(
+      [
+        questionStorageError,
+        languageStorageError,
+        draftStorageError,
+        resultStorageError,
+      ].filter(Boolean),
+    ),
+  )
+
   useEffect(() => {
     const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort(), 15000)
+    let active = true
 
     async function loadQuestions() {
-      setLoading(true)
-      setError('')
+      setListLoading(true)
+      setListError('')
 
       try {
         const response = await fetch('/api/practice/questions', {
@@ -213,44 +294,61 @@ export default function Practice() {
           throw new Error('The backend returned an invalid question list.')
         }
 
-        if (!controller.signal.aborted) {
+        if (active) {
           setQuestions(data)
-          setQuestionId(data[0]?.id ?? '')
+
+          setQuestionId((previous) =>
+            data.some((item) => item.id === previous)
+              ? previous
+              : data[0]?.id ?? '',
+          )
 
           if (data.length === 0) {
-            setError('No practice questions are available.')
+            setQuestion(null)
+            setListError('No practice questions are available.')
           }
         }
       } catch (caught: unknown) {
-        if (!controller.signal.aborted) {
-          setError(
-            caught instanceof Error
-              ? caught.message
-              : 'Could not load questions.',
+        if (active) {
+          setListError(
+            controller.signal.aborted
+              ? 'Loading questions timed out. Check the backend and retry.'
+              : caught instanceof Error
+                ? caught.message
+                : 'Could not load questions.',
           )
         }
       } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false)
+        window.clearTimeout(timeout)
+
+        if (active) {
+          setListLoading(false)
         }
       }
     }
 
     void loadQuestions()
-    return () => controller.abort()
-  }, [reload])
+
+    return () => {
+      active = false
+      window.clearTimeout(timeout)
+      controller.abort()
+    }
+  }, [reload, setQuestionId])
 
   useEffect(() => {
-    if (!questionId) {
+    if (!questionId || !questions.some((item) => item.id === questionId)) {
       return
     }
 
     const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort(), 15000)
+    let active = true
 
     async function loadQuestion() {
-      setLoading(true)
+      setQuestionLoading(true)
       setQuestion(null)
-      setError('')
+      setQuestionError('')
 
       try {
         const response = await fetch(
@@ -263,7 +361,7 @@ export default function Practice() {
           throw new Error('The backend returned an invalid question.')
         }
 
-        if (!controller.signal.aborted) {
+        if (active) {
           setQuestion(data)
           setLanguage((current) =>
             data.supported_languages.includes(current)
@@ -272,23 +370,32 @@ export default function Practice() {
           )
         }
       } catch (caught: unknown) {
-        if (!controller.signal.aborted) {
-          setError(
-            caught instanceof Error
-              ? caught.message
-              : 'Could not load the question.',
+        if (active) {
+          setQuestionError(
+            controller.signal.aborted
+              ? 'Loading the question timed out. Retry using Reload questions.'
+              : caught instanceof Error
+                ? caught.message
+                : 'Could not load the question.',
           )
         }
       } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false)
+        window.clearTimeout(timeout)
+
+        if (active) {
+          setQuestionLoading(false)
         }
       }
     }
 
     void loadQuestion()
-    return () => controller.abort()
-  }, [questionId, reload])
+
+    return () => {
+      active = false
+      window.clearTimeout(timeout)
+      controller.abort()
+    }
+  }, [questionId, questions, setLanguage])
 
   const draftKey = `${questionId}:${language}`
   const code = drafts[draftKey] ?? starters[language]
@@ -300,12 +407,17 @@ export default function Practice() {
       : null
 
   async function submit(mode: Mode) {
-    if (!question || loading || requestInProgress.current) {
+    if (
+      !question ||
+      question.id !== questionId ||
+      loading ||
+      requestInProgress.current
+    ) {
       return
     }
 
     if (!code.trim() || code.length > 20000) {
-      setError('Enter a solution of up to 20,000 characters.')
+      setSubmissionError('Enter a solution of up to 20,000 characters.')
       return
     }
 
@@ -315,8 +427,7 @@ export default function Practice() {
 
     requestInProgress.current = true
     setRunning(true)
-    setError('')
-    setSavedResult(null)
+    setSubmissionError('')
 
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort(), 300000)
@@ -347,7 +458,7 @@ export default function Practice() {
 
       setSavedResult({ code: submittedCode, result: data })
     } catch (caught: unknown) {
-      setError(
+      setSubmissionError(
         controller.signal.aborted
           ? 'The request timed out. Evaluation may still be finishing. Wait before retrying.'
           : caught instanceof Error
@@ -365,10 +476,22 @@ export default function Practice() {
     <section style={{ padding: '32px 0' }}>
       <span className="eyebrow">LEARN THROUGH PRACTICE</span>
       <h1>Coding Practice</h1>
+
       <p className="panel-description">
         Solve a question, run samples, then submit against the complete
         test set. Scores come from execution, not AI estimates.
       </p>
+
+      <p className="panel-description">
+        Solution drafts, selected question, language, and the latest
+        completed result are saved in this browser when storage is available.
+      </p>
+
+      {storageErrors.map((message) => (
+        <p key={message} role="alert" style={{ color: '#f2cc8f' }}>
+          {message}
+        </p>
+      ))}
 
       <div
         style={{
@@ -387,6 +510,7 @@ export default function Practice() {
           onChange={(event) => {
             setQuestionId(event.target.value)
             setQuestion(null)
+            setSubmissionError('')
           }}
           style={{ ...selectStyle, maxWidth: '100%' }}
         >
@@ -409,13 +533,19 @@ export default function Practice() {
 
       {loading && <p role="status">Loading question…</p>}
 
-      {error && (
-        <p role="alert" style={{ color: '#ffb4b4', lineHeight: 1.8 }}>
-          {error}
-        </p>
-      )}
+      {[listError, questionError, submissionError]
+        .filter(Boolean)
+        .map((message, index) => (
+          <p
+            key={index}
+            role="alert"
+            style={{ color: '#ffb4b4', lineHeight: 1.8 }}
+          >
+            {message}
+          </p>
+        ))}
 
-      {question && !loading && (
+      {question && question.id === questionId && !loading && (
         <>
           <section className="panel">
             <h2>{question.title}</h2>
@@ -440,12 +570,16 @@ export default function Practice() {
               <div key={index} style={{ marginTop: 24 }}>
                 <h3>Example {index + 1}</h3>
                 <p>Input</p>
-                <pre style={{ whiteSpace: 'pre-wrap' }}>{example.stdin}</pre>
+                <pre style={{ whiteSpace: 'pre-wrap' }}>
+                  {example.stdin}
+                </pre>
                 <p>Expected output</p>
                 <pre style={{ whiteSpace: 'pre-wrap' }}>
                   {example.expected_output}
                 </pre>
-                <p className="panel-description">{example.explanation}</p>
+                <p className="panel-description">
+                  {example.explanation}
+                </p>
               </div>
             ))}
           </section>
@@ -466,7 +600,7 @@ export default function Practice() {
               disabled={running}
               onChange={(event) => {
                 setLanguage(event.target.value as Language)
-                setError('')
+                setSubmissionError('')
               }}
               style={selectStyle}
             >
@@ -489,6 +623,7 @@ export default function Practice() {
             >
               Run samples
             </button>
+
             <button
               type="button"
               className="primary-button"
@@ -541,7 +676,7 @@ export default function Practice() {
           {running && (
             <p role="status" className="panel-description">
               Evaluating tests in separate containers. Compiled languages
-              may take longer. Keep this page open.
+              may take longer. Any previous completed result remains below.
             </p>
           )}
 
@@ -558,9 +693,11 @@ export default function Practice() {
               </p>
 
               <p className="panel-description">
+                Stored result ·{' '}
                 {currentResult.result.mode === 'samples'
                   ? 'Sample tests only'
-                  : 'Complete configured test set'}
+                  : 'Complete configured test set'}.
+                Tests are not rerun automatically after a refresh.
               </p>
 
               {currentResult.code !== code && (
@@ -572,8 +709,9 @@ export default function Practice() {
               <ul style={{ lineHeight: 1.9 }}>
                 {currentResult.result.tests.map((test) => (
                   <li key={test.number}>
-                    Test {test.number} ({test.sample ? 'sample' : 'hidden'}):
-                    {' '}{labelVerdict(test.verdict)}
+                    Test {test.number} (
+                    {test.sample ? 'sample' : 'hidden'}):{' '}
+                    {labelVerdict(test.verdict)}
                   </li>
                 ))}
               </ul>
@@ -585,7 +723,9 @@ export default function Practice() {
           )}
 
           <p className="panel-description">
-            Drafts remain during navigation but are not saved across page reloads.
+            Browser storage is not a backup. Saved test results describe
+            the previous evaluation; changes to backend tests require
+            a new submission.
           </p>
         </>
       )}
