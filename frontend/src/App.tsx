@@ -65,21 +65,10 @@ function App() {
   const [transfer, setTransfer] = useState<CompilerTransfer | null>(null)
 
   function navigate(nextPage: Page) {
-    if (nextPage === 'Compiler') {
-      setCompilerOpened(true)
-    }
-
-    if (nextPage === 'AI Writer') {
-      setWriterOpened(true)
-    }
-
-    if (nextPage === 'Reviewer') {
-      setReviewerOpened(true)
-    }
-
-    if (nextPage === 'Practice') {
-      setPracticeOpened(true)
-    }
+    if (nextPage === 'Compiler') setCompilerOpened(true)
+    if (nextPage === 'AI Writer') setWriterOpened(true)
+    if (nextPage === 'Reviewer') setReviewerOpened(true)
+    if (nextPage === 'Practice') setPracticeOpened(true)
 
     setPage(nextPage)
   }
@@ -100,14 +89,23 @@ function App() {
         <a
           className="brand"
           href="#home"
+          aria-label="CodeCircuit.AI home"
           onClick={(event) => {
             event.preventDefault()
             navigate('Home')
           }}
+          style={{ gap: 8, fontSize: 17 }}
         >
-          <span className="brand-mark">L</span>
+          <span
+            className="brand-mark"
+            style={{ flexShrink: 0 }}
+            aria-hidden="true"
+          >
+            C
+          </span>
+
           <span>
-            LocalCode<span className="brand-accent">AI</span>
+            CodeCircuit<span className="brand-accent">.AI</span>
           </span>
         </a>
 
@@ -131,7 +129,7 @@ function App() {
         <div className="sidebar-footer">
           <span className="local-indicator" />
           Designed for local use
-          <small>One workspace. Four coding tools.</small>
+          <small>Write. Run. Review. Improve.</small>
         </div>
       </aside>
 
@@ -147,7 +145,7 @@ function App() {
           <>
             <section className="hero">
               <span className="eyebrow">
-                YOUR LOCAL CODING WORKSPACE
+                CODECIRCUIT.AI · LOCAL AI CODING WORKSPACE
               </span>
 
               <h1>
@@ -236,7 +234,7 @@ function App() {
                   <h3>A fresh start</h3>
                   <p>
                     Your saved projects will appear here once
-                    storage is connected.
+                    project storage is connected.
                   </p>
                 </div>
               </section>
@@ -275,7 +273,7 @@ function App() {
 
         {page === 'Settings' && (
           <section className="placeholder-page">
-            <span className="eyebrow">WORKSPACE</span>
+            <span className="eyebrow">CODECIRCUIT.AI</span>
             <h1>Settings</h1>
 
             <p>
@@ -297,10 +295,8 @@ function App() {
         )}
 
         <footer className="page-footer">
-          LocalCodeAI
-          <span>
-            Built for focused learning and development.
-          </span>
+          CodeCircuit.AI
+          <span>Write. Run. Review. Improve.</span>
         </footer>
       </main>
     </div>
