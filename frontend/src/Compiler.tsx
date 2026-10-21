@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import Editor from '@monaco-editor/react'
+import ProjectSavePanel from './ProjectSavePanel'
 import { usePersistentState } from './usePersistentState'
+import type { ProjectDetail } from './projectApi'
 import type {
   CompilerProps,
   Language,
@@ -162,10 +164,13 @@ export default function Compiler({
   >({})
 
   const [running, setRunning] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const requestInProgress = useRef(false)
+  const saveInProgress = useRef(false)
 
+  const busy = running || saving
   const selected = languages.find((item) => item.value === language)!
   const savedResult = results[language]
   const activeProject = projects[language]
@@ -187,8 +192,32 @@ export default function Compiler({
     (savedResult.code !== drafts[language] ||
       savedResult.stdin !== inputs[language])
 
+  function handleSavingChange(value: boolean) {
+    saveInProgress.current = value
+    setSaving(value)
+  }
+
+  function handleProjectSaved(project: ProjectDetail) {
+    setProjects((previous) => ({
+      ...previous,
+      [project.language]: {
+        id: project.id,
+        name: project.name,
+        version: project.version,
+      },
+    }))
+
+    setNotice(
+      `Saved "${project.name}" to the database as version ${project.version}.`,
+    )
+  }
+
   function acceptTransfer() {
-    if (!transfer || requestInProgress.current) {
+    if (
+      !transfer ||
+      requestInProgress.current ||
+      saveInProgress.current
+    ) {
       return
     }
 
@@ -241,7 +270,11 @@ export default function Compiler({
   }
 
   async function runCode() {
-    if (requestInProgress.current || transfer) {
+    if (
+      requestInProgress.current ||
+      saveInProgress.current ||
+      transfer
+    ) {
       return
     }
 
@@ -384,7 +417,7 @@ export default function Compiler({
             <button
               type="button"
               className="primary-button"
-              disabled={running}
+              disabled={busy}
               onClick={acceptTransfer}
             >
               Replace draft and load
@@ -399,9 +432,9 @@ export default function Compiler({
             </button>
           </div>
 
-          {running && (
+          {busy && (
             <p className="panel-description">
-              Wait for the current execution to finish before loading code.
+              Wait for the current operation to finish before loading code.
             </p>
           )}
         </section>
@@ -411,17 +444,6 @@ export default function Compiler({
         <p role="status" className="panel-description">
           {notice}
         </p>
-      )}
-
-      {activeProject && (
-        <section className="panel" style={{ marginTop: 20 }}>
-          <h2>{activeProject.name}</h2>
-          <p className="panel-description">
-            Opened from database · Version {activeProject.version}.
-            Edits change the browser draft only. Database saving will
-            be connected in the next stage.
-          </p>
-        </section>
       )}
 
       <div
@@ -438,7 +460,7 @@ export default function Compiler({
         <select
           id="compiler-language"
           value={language}
-          disabled={running}
+          disabled={busy}
           onChange={(event) => {
             setLanguage(event.target.value as Language)
             setError('')
@@ -466,12 +488,12 @@ export default function Compiler({
         <button
           type="button"
           className="primary-button"
-          disabled={running || transfer !== null}
+          disabled={busy || transfer !== null}
           onClick={() => void runCode()}
           style={{
-            opacity: running || transfer !== null ? 0.55 : 1,
+            opacity: busy || transfer !== null ? 0.55 : 1,
             cursor:
-              running || transfer !== null ? 'not-allowed' : 'pointer',
+              busy || transfer !== null ? 'not-allowed' : 'pointer',
           }}
         >
           {running ? 'Running…' : `Run ${selected.label}`}
@@ -512,7 +534,7 @@ export default function Compiler({
             insertSpaces: true,
             scrollBeyondLastLine: false,
             wordWrap: 'on',
-            readOnly: running,
+            readOnly: busy,
             padding: { top: 16, bottom: 16 },
             ariaLabel: `${selected.label} source code`,
           }}
@@ -532,7 +554,7 @@ export default function Compiler({
           <textarea
             id="standard-input"
             value={inputs[language]}
-            disabled={running}
+            disabled={busy}
             onChange={(event) =>
               setInputs((previous) => ({
                 ...previous,
@@ -624,9 +646,21 @@ export default function Compiler({
         </section>
       </div>
 
+      <ProjectSavePanel
+        key={`${language}:${activeProject?.id ?? 'new'}`}
+        language={language}
+        code={drafts[language]}
+        stdin={inputs[language]}
+        project={activeProject}
+        disabled={running || transfer !== null}
+        onSaved={handleProjectSaved}
+        onSavingChange={handleSavingChange}
+      />
+
       <p className="panel-description">
         Execution limit: 5 seconds. Compilation limit: 15 seconds.
-        Browser storage is not a backup; keep separate copies of important code.
+        Drafts survive refreshes, but reopen a database project from Home
+        to attach it again before updating.
       </p>
     </section>
   )
