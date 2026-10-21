@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { usePersistentState } from './usePersistentState'
 import type { AIWriterProps, Language } from './workspaceTypes'
 
 type GeneratedCode = {
@@ -19,32 +20,78 @@ const languages: { value: Language; label: string }[] = [
   { value: 'java', label: 'Java' },
 ]
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function isLanguage(value: unknown): value is Language {
+  return languages.some((item) => item.value === value)
+}
+
+function isPrompt(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 3000
+}
+
 function isGeneratedCode(value: unknown): value is GeneratedCode {
-  if (typeof value !== 'object' || value === null) {
-    return false
-  }
-
-  const result = value as Record<string, unknown>
-
   return (
-    typeof result.code === 'string' &&
-    result.code.trim().length > 0 &&
-    result.code.length <= 20000 &&
-    typeof result.explanation === 'string' &&
-    result.explanation.trim().length > 0
+    isObject(value) &&
+    typeof value.code === 'string' &&
+    value.code.trim().length > 0 &&
+    value.code.length <= 20000 &&
+    typeof value.explanation === 'string' &&
+    value.explanation.trim().length > 0 &&
+    value.explanation.length <= 12000
+  )
+}
+
+function isSavedResult(value: unknown): value is GenerationResult | null {
+  return (
+    value === null ||
+    (isObject(value) &&
+      isLanguage(value.language) &&
+      isPrompt(value.prompt) &&
+      isGeneratedCode(value.output))
   )
 }
 
 export default function AIWriter({
   onOpenCompiler,
 }: Partial<AIWriterProps>) {
-  const [language, setLanguage] = useState<Language>('python')
-  const [prompt, setPrompt] = useState('')
-  const [result, setResult] = useState<GenerationResult | null>(null)
+  const [language, setLanguage, languageStorageError] =
+    usePersistentState<Language>(
+      'localcodeai.writer.language.v1',
+      'python',
+      isLanguage,
+    )
+
+  const [prompt, setPrompt, promptStorageError] =
+    usePersistentState<string>(
+      'localcodeai.writer.prompt.v1',
+      '',
+      isPrompt,
+    )
+
+  const [result, setResult, resultStorageError] =
+    usePersistentState<GenerationResult | null>(
+      'localcodeai.writer.result.v1',
+      null,
+      isSavedResult,
+    )
+
   const [generating, setGenerating] = useState(false)
   const [error, setError] = useState('')
   const [copyMessage, setCopyMessage] = useState('')
   const requestInProgress = useRef(false)
+
+  const storageErrors = Array.from(
+    new Set(
+      [
+        languageStorageError,
+        promptStorageError,
+        resultStorageError,
+      ].filter(Boolean),
+    ),
+  )
 
   const resultIsOutdated =
     result !== null &&
@@ -79,9 +126,7 @@ export default function AIWriter({
     try {
       const response = await fetch('/api/generate', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           language: submittedLanguage,
           prompt: submittedPrompt,
@@ -94,7 +139,7 @@ export default function AIWriter({
       if (!response.ok) {
         let message = `Generation failed with status ${response.status}.`
 
-        if (typeof data === 'object' && data !== null && 'detail' in data) {
+        if (isObject(data) && 'detail' in data) {
           if (typeof data.detail === 'string') {
             message = data.detail
           } else if (response.status === 422) {
@@ -157,9 +202,17 @@ export default function AIWriter({
       <span className="eyebrow">LOCAL AI ASSISTANT</span>
       <h1 style={{ marginBottom: 8 }}>AI Writer</h1>
 
-      <p style={{ color: '#acb7cd', lineHeight: 1.7 }}>
+      <p className="panel-description">
         Describe a program and generate code using your local coding model.
+        Your prompt and latest completed result are saved in this browser
+        when storage is available.
       </p>
+
+      {storageErrors.map((message) => (
+        <p key={message} role="alert" style={{ color: '#f2cc8f' }}>
+          {message}
+        </p>
+      ))}
 
       <section className="panel" style={{ marginTop: 24 }}>
         <div
@@ -180,6 +233,7 @@ export default function AIWriter({
             onChange={(event) => {
               setLanguage(event.target.value as Language)
               setError('')
+              setCopyMessage('')
             }}
             style={{
               padding: '10px 14px',
@@ -250,6 +304,7 @@ export default function AIWriter({
           <p role="status" className="panel-description">
             Your local model is generating a response. The first request
             may take longer while the model loads.
+            Any previous result remains visible until a new result succeeds.
           </p>
         )}
 
@@ -279,13 +334,7 @@ export default function AIWriter({
               code
             </h2>
 
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 12,
-              }}
-            >
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
               <button
                 type="button"
                 className="secondary-button"
@@ -318,14 +367,15 @@ export default function AIWriter({
           </div>
 
           <p className="panel-description">
-            AI-generated draft. This code has not been executed or tested.
-            Opening it in the compiler will not run it automatically.
+            AI-generated draft. This code has not been executed or tested
+            by the AI Writer. Opening it in the compiler will not run it
+            automatically.
           </p>
 
           {resultIsOutdated && (
             <p style={{ color: '#f2cc8f', fontSize: 13 }}>
-              The prompt or language has changed. This is the previous result.
-              Open in Compiler transfers the code shown below.
+              The prompt or language has changed. This is the previous
+              result. Open in Compiler transfers the code shown below.
             </p>
           )}
 
@@ -367,6 +417,11 @@ export default function AIWriter({
           </p>
         </section>
       )}
+
+      <p className="panel-description">
+        Browser storage is not a backup. Copy important generated code
+        into a saved project file.
+      </p>
     </section>
   )
 }
