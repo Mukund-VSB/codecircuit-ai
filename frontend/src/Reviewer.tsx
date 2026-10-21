@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import Editor from '@monaco-editor/react'
+import { usePersistentState } from './usePersistentState'
 import type { Language } from './workspaceTypes'
 
 type Severity = 'high' | 'medium' | 'low'
@@ -38,15 +39,43 @@ type SavedReview = {
   result: ReviewResult
 }
 
-const languages: { value: Language; label: string; filename: string }[] = [
+const languages: {
+  value: Language
+  label: string
+  filename: string
+}[] = [
   { value: 'python', label: 'Python', filename: 'review.py' },
   { value: 'c', label: 'C', filename: 'review.c' },
   { value: 'cpp', label: 'C++', filename: 'review.cpp' },
   { value: 'java', label: 'Java', filename: 'Review.java' },
 ]
 
+const initialDrafts: Record<Language, string> = {
+  python: 'print(missing_name)\n',
+  c: '',
+  cpp: '',
+  java: '',
+}
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
+}
+
+function isLanguage(value: unknown): value is Language {
+  return languages.some((item) => item.value === value)
+}
+
+function isLanguageMap(
+  value: unknown,
+): value is Record<Language, string> {
+  return (
+    isObject(value) &&
+    languages.every((item) => typeof value[item.value] === 'string')
+  )
+}
+
+function isIntent(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 2000
 }
 
 function isSeverity(value: unknown): value is Severity {
@@ -61,16 +90,16 @@ function isLocation(value: unknown): boolean {
 }
 
 function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+  return (
+    Array.isArray(value) &&
+    value.every((item) => typeof item === 'string')
+  )
 }
 
 function isReviewResult(value: unknown): value is ReviewResult {
-  if (!isObject(value)) {
-    return false
-  }
-
   return (
-    languages.some((item) => item.value === value.language) &&
+    isObject(value) &&
+    isLanguage(value.language) &&
     typeof value.summary === 'string' &&
     isStringArray(value.program_flow) &&
     isStringArray(value.checks_performed) &&
@@ -100,6 +129,17 @@ function isReviewResult(value: unknown): value is ReviewResult {
   )
 }
 
+function isSavedReview(value: unknown): value is SavedReview | null {
+  return (
+    value === null ||
+    (isObject(value) &&
+      typeof value.code === 'string' &&
+      value.code.length <= 12000 &&
+      isIntent(value.intendedBehavior) &&
+      isReviewResult(value.result))
+  )
+}
+
 const findingStyle = {
   marginTop: 16,
   padding: 18,
@@ -109,21 +149,51 @@ const findingStyle = {
 }
 
 export default function Reviewer() {
-  const [language, setLanguage] = useState<Language>('python')
-  const [drafts, setDrafts] = useState<Record<Language, string>>({
-    python: 'print(missing_name)\n',
-    c: '',
-    cpp: '',
-    java: '',
-  })
-  const [intendedBehavior, setIntendedBehavior] = useState('')
-  const [savedReview, setSavedReview] = useState<SavedReview | null>(null)
+  const [language, setLanguage, languageStorageError] =
+    usePersistentState<Language>(
+      'localcodeai.reviewer.language.v1',
+      'python',
+      isLanguage,
+    )
+
+  const [drafts, setDrafts, draftStorageError] =
+    usePersistentState<Record<Language, string>>(
+      'localcodeai.reviewer.drafts.v1',
+      initialDrafts,
+      isLanguageMap,
+    )
+
+  const [intendedBehavior, setIntendedBehavior, intentStorageError] =
+    usePersistentState<string>(
+      'localcodeai.reviewer.intent.v1',
+      '',
+      isIntent,
+    )
+
+  const [savedReview, setSavedReview, reviewStorageError] =
+    usePersistentState<SavedReview | null>(
+      'localcodeai.reviewer.result.v1',
+      null,
+      isSavedReview,
+    )
+
   const [reviewing, setReviewing] = useState(false)
   const [error, setError] = useState('')
   const requestInProgress = useRef(false)
 
   const selected = languages.find((item) => item.value === language)!
   const result = savedReview?.result
+
+  const storageErrors = Array.from(
+    new Set(
+      [
+        languageStorageError,
+        draftStorageError,
+        intentStorageError,
+        reviewStorageError,
+      ].filter(Boolean),
+    ),
+  )
 
   const outdated =
     savedReview !== null &&
@@ -153,7 +223,6 @@ export default function Reviewer() {
     requestInProgress.current = true
     setReviewing(true)
     setError('')
-    setSavedReview(null)
 
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort(), 210000)
@@ -173,12 +242,11 @@ export default function Reviewer() {
       const data: unknown = await response.json().catch(() => null)
 
       if (!response.ok) {
-        const detail =
+        throw new Error(
           isObject(data) && typeof data.detail === 'string'
             ? data.detail
-            : `Review request failed with status ${response.status}.`
-
-        throw new Error(detail)
+            : `Review request failed with status ${response.status}.`,
+        )
       }
 
       if (!isReviewResult(data) || data.language !== submittedLanguage) {
@@ -191,17 +259,13 @@ export default function Reviewer() {
         result: data,
       })
     } catch (caught: unknown) {
-      if (controller.signal.aborted) {
-        setError(
-          'The review request timed out. The local model may still be working. Wait before retrying.',
-        )
-      } else {
-        setError(
-          caught instanceof Error
+      setError(
+        controller.signal.aborted
+          ? 'The review request timed out. The local model may still be working. Wait before retrying.'
+          : caught instanceof Error
             ? caught.message
             : 'Could not complete the review.',
-        )
-      }
+      )
     } finally {
       window.clearTimeout(timeout)
       requestInProgress.current = false
@@ -213,12 +277,31 @@ export default function Reviewer() {
     <section style={{ padding: '32px 0' }}>
       <span className="eyebrow">UNDERSTAND AND IMPROVE</span>
       <h1>Code Reviewer</h1>
+
       <p className="panel-description">
         Analyze source code without executing it. Automated checks currently
         support Python; AI review supports all four languages.
       </p>
 
-      <div style={{ display: 'flex', gap: 16, alignItems: 'center', margin: '24px 0' }}>
+      <p className="panel-description">
+        Drafts, intended behavior, and the latest completed review are saved
+        in this browser when storage is available.
+      </p>
+
+      {storageErrors.map((message) => (
+        <p key={message} role="alert" style={{ color: '#f2cc8f' }}>
+          {message}
+        </p>
+      ))}
+
+      <div
+        style={{
+          display: 'flex',
+          gap: 16,
+          alignItems: 'center',
+          margin: '24px 0',
+        }}
+      >
         <label htmlFor="review-language">Language</label>
         <select
           id="review-language"
@@ -244,7 +327,13 @@ export default function Reviewer() {
         </select>
       </div>
 
-      <div style={{ overflow: 'hidden', border: '1px solid #344362', borderRadius: 12 }}>
+      <div
+        style={{
+          overflow: 'hidden',
+          border: '1px solid #344362',
+          borderRadius: 12,
+        }}
+      >
         <Editor
           height="360px"
           theme="vs-dark"
@@ -303,7 +392,8 @@ export default function Reviewer() {
 
         {reviewing && (
           <p role="status" className="panel-description">
-            Running available checks and requesting local AI analysis…
+            Running checks and requesting local AI analysis.
+            Any previous review remains below until a new review succeeds.
           </p>
         )}
 
@@ -316,6 +406,12 @@ export default function Reviewer() {
 
       {result && (
         <div style={{ display: 'grid', gap: 24, marginTop: 24 }}>
+          <p className="panel-description">
+            Latest completed review ·{' '}
+            {languages.find((item) => item.value === result.language)?.label}.
+            This is a stored result, not a live assessment.
+          </p>
+
           {outdated && (
             <p role="status" style={{ color: '#f2cc8f' }}>
               Code, language, or intended behavior has changed. These results
@@ -352,8 +448,8 @@ export default function Reviewer() {
 
             {result.tool_findings.length === 0 && (
               <p>
-                No tool findings returned. See Checks performed below to
-                confirm which checks ran.
+                No tool findings returned. See Checks performed below
+                to confirm which checks ran.
               </p>
             )}
 
@@ -375,8 +471,8 @@ export default function Reviewer() {
 
             {result.ai_suggestions.length === 0 && (
               <p>
-                No AI suggestions returned. This does not establish that
-                the program is correct.
+                No AI suggestions returned. This does not establish
+                that the program is correct.
               </p>
             )}
 
@@ -385,7 +481,8 @@ export default function Reviewer() {
                 <h3 style={{ marginTop: 0 }}>{finding.title}</h3>
                 <p className="panel-description">
                   Estimated severity: {finding.severity}
-                  {finding.line !== null && ` · Suggested line ${finding.line}`}
+                  {finding.line !== null &&
+                    ` · Suggested line ${finding.line}`}
                 </p>
                 <p style={{ lineHeight: 1.8 }}>{finding.explanation}</p>
                 <p style={{ color: '#b4c8ff', lineHeight: 1.8 }}>
@@ -418,6 +515,10 @@ export default function Reviewer() {
           </section>
         </div>
       )}
+
+      <p className="panel-description">
+        Browser storage is not a backup. Keep separate copies of important code.
+      </p>
     </section>
   )
 }
