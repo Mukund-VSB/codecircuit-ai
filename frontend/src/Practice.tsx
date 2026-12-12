@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import Editor from '@monaco-editor/react'
+import Editor from './CodeEditor'
 import { usePersistentState } from './usePersistentState'
 import type { Language } from './workspaceTypes'
 

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import Editor from '@monaco-editor/react'
+import Editor from './CodeEditor'
 import ProjectSavePanel from './ProjectSavePanel'
 import { usePersistentState } from './usePersistentState'
 import type { ProjectDetail } from './projectApi'

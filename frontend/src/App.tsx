@@ -1,14 +1,16 @@
-import { useRef, useState } from 'react'
-import Compiler from './Compiler'
-import AIWriter from './AIWriter'
-import Reviewer from './Reviewer'
-import Practice from './Practice'
+import { lazy, Suspense, useRef, useState } from 'react'
 import ServiceReadiness from './ServiceReadiness'
 import RecentProjects from './RecentProjects'
 import ProjectImportPanel from './ProjectImportPanel'
 import { getProject } from './projectApi'
 import type { CompilerTransfer, Language } from './workspaceTypes'
+import ToolBoundary from './ToolBoundary'
 import './App.css'
+
+const Compiler = lazy(() => import('./Compiler'))
+const AIWriter = lazy(() => import('./AIWriter'))
+const Reviewer = lazy(() => import('./Reviewer'))
+const Practice = lazy(() => import('./Practice'))
 
 type Page =
   | 'Home'
@@ -189,6 +191,8 @@ function App() {
       </aside>
 
       <main className="main-content">
+        <ToolBoundary>
+
         <header className="topbar">
           <span>
             Workspace / <strong>{page}</strong>
@@ -309,28 +313,36 @@ function App() {
 
         {compilerOpened && (
           <div hidden={page !== 'Compiler'}>
+            <Suspense fallback={<p role="status" className="panel-description">Loading tool…</p>}>
             <Compiler
               transfer={transfer}
               onTransferHandled={() => setTransfer(null)}
             />
+            </Suspense>
           </div>
         )}
 
         {writerOpened && (
           <div hidden={page !== 'AI Writer'}>
+            <Suspense fallback={<p role="status" className="panel-description">Loading tool…</p>}>
             <AIWriter onOpenCompiler={openInCompiler} />
+            </Suspense>
           </div>
         )}
 
         {reviewerOpened && (
           <div hidden={page !== 'Reviewer'}>
+            <Suspense fallback={<p role="status" className="panel-description">Loading tool…</p>}>
             <Reviewer />
+            </Suspense>
           </div>
         )}
 
         {practiceOpened && (
           <div hidden={page !== 'Practice'}>
+            <Suspense fallback={<p role="status" className="panel-description">Loading tool…</p>}>
             <Practice />
+            </Suspense>
           </div>
         )}
 
@@ -361,6 +373,7 @@ function App() {
           CodeCircuit.AI
           <span>Write. Run. Review. Improve.</span>
         </footer>
+        </ToolBoundary>
       </main>
     </div>
   )

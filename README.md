@@ -164,7 +164,15 @@ Manual checks performed during development include:
 - Project creation, loading, updates, and stale-version rejection.
 - Project export and import with a new project identity.
 
-These are manual validation results, not a comprehensive automated test suite.
+These are manual validation results. Automated project-storage regression checks additionally cover content preservation, version conflicts, distinct project identities, missing projects, input validation, and SQL-like project names. Tests use a temporary database and do not modify saved user projects.
+
+Run them from the repository root:
+
+```bat
+.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+The frontend loads tool screens and Monaco on demand, keeping editor assets out of the initial homepage bundle.
 
 ## Execution constraints and limitations
 
