@@ -4,6 +4,7 @@ import { isChatLibrary, isModel, migrateLegacyChat, newSession, updateChat } fro
 import type { ChatLibrary, Message } from './chatSessions'
 import VoiceControls from './VoiceControls'
 import ChatModelPicker from './ChatModelPicker'
+import ChatImportPanel from './ChatImportPanel'
 import { usePersistentState } from './usePersistentState'
 import { attachmentAccept, attachmentByteLimit, attachmentPrompt, decodeAttachment } from './chatAttachments'
 import type { ChatAttachment } from './chatAttachments'
@@ -169,7 +170,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
   }
 
   function exportChat() {
-    const blob = new Blob([JSON.stringify({ application: 'CodeCircuit.AI', title: session.title, messages, draft }, null, 2)], { type: 'application/json' })
+    const blob = new Blob([JSON.stringify({ application: 'CodeCircuit.AI', version: 1, kind: 'conversation', title: session.title, messages, draft }, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
@@ -220,6 +221,11 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
         setError(''); setNotice('Conversation deleted.'); setRenameTitle('')
       }}>Delete current conversation</button>
     </section>
+    <ChatImportPanel blocked={busy || listening || readingFile || Boolean(attachment || pendingPdf)} full={library.sessions.length >= 20} onImport={(preview) => {
+      const restored = { ...preview, id: crypto.randomUUID(), title: `${preview.title.slice(0, 65)} (imported)` }
+      setLibrary((previous) => previous.sessions.length >= 20 ? previous : ({ ...previous, activeId: restored.id, sessions: [...previous.sessions, restored] }))
+      setError(''); setRenameTitle(''); setNotice('Conversation restored as a new chat. No message was sent.')
+    }} />
     <div className="chat-transcript" aria-label="Conversation">
       {messages.length === 0 && <div className="panel"><h2>What would you like help with?</h2><p>Try: Explain how rain forms, or help me plan a study session.</p></div>}
       {messages.map((message, index) => <article key={index} className={`panel chat-message chat-${message.role}`}>

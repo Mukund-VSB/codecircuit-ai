@@ -280,3 +280,14 @@ Session migration and isolation checks:
 cd frontend
 node --experimental-strip-types --test tests/chatSessions.test.mjs tests/chatAttachments.test.mjs tests/voiceSession.test.mjs
 ```
+
+## Restoring chat backups
+
+Use Restore a conversation in Personal AI to select a JSON conversation export (maximum 1 MB). Inspect its title, exchange count, messages, and unsent draft, then choose Import as new conversation. Restores receive a fresh session ID and never replace an existing chat. Earlier exports without a format version or title remain supported. Invalid roles, incomplete exchanges, oversized fields, unknown versions, and project exports are rejected.
+
+Importing reads and saves content only in this browser. It does not send anything to an AI model, speak content, or execute code. Sending a later follow-up includes recent imported history within the normal context budget. Review unfamiliar backups before continuing. Imports count toward the 20-chat limit and remain subject to browser storage quotas.
+
+```bat
+cd frontend
+node --experimental-strip-types --test tests/chatBackup.test.mjs tests/chatSessions.test.mjs tests/chatAttachments.test.mjs tests/voiceSession.test.mjs
+```

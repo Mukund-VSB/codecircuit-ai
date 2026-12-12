@@ -84,3 +84,9 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .chat-session-picker { padding: 22px; margin: 24px 0; }
 .chat-session-picker label { display: block; margin: 14px 0 10px; font-weight: 600; }
 .chat-session-picker select, .chat-session-picker input { max-width: 100%; width: 100%; padding: 12px; margin-bottom: 14px; background: var(--page); color: var(--foreground); border: 1px solid var(--border-strong); border-radius: 8px; }
+
+.chat-import-panel { padding: 22px; margin: 24px 0; }
+.chat-import-panel label { display: block; margin: 14px 0 10px; font-weight: 600; }
+.chat-import-panel input { max-width: 100%; }
+.chat-import-panel summary { cursor: pointer; padding: 12px 0; }
+.chat-import-panel button { margin: 14px 12px 0 0; }
