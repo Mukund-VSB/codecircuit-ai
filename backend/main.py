@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from backend.ai_service import GeneratedCode, generate_code
 from backend.chat_service import ChatRequest, ChatReply, chat_reply
+from backend.chat_models import InstalledModels, list_chat_models
 from backend.document_service import PdfText, extract_pdf
 from backend.practice_models import (
     PracticeQuestion,
@@ -397,3 +398,11 @@ async def extract_document(request: Request):
             raise HTTPException(status_code=422, detail=str(error)) from error
         except RuntimeError as error:
             raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+@app.get("/api/chat/models", response_model=InstalledModels)
+async def chat_models():
+    try:
+        return await list_chat_models()
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error

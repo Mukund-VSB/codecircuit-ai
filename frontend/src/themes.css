@@ -76,3 +76,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .chat-voice { border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 24px; }
 .chat-voice h2 { font-size: 18px; }
 .chat-voice select { padding: 10px; margin-bottom: 18px; background: var(--page); color: var(--foreground); border: 1px solid var(--border-strong); border-radius: 8px; max-width: 100%; }
+
+.chat-model-picker { padding: 22px; margin: 24px 0; }
+.chat-model-picker label { display: block; font-weight: 600; margin-bottom: 10px; }
+.chat-model-picker select { max-width: 100%; padding: 12px; margin: 0 12px 12px 0; background: var(--page); color: var(--foreground); border: 1px solid var(--border-strong); border-radius: 8px; }

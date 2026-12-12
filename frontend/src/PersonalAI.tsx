@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import VoiceControls from './VoiceControls'
+import ChatModelPicker from './ChatModelPicker'
 import { usePersistentState } from './usePersistentState'
 import { attachmentAccept, attachmentByteLimit, attachmentPrompt, decodeAttachment } from './chatAttachments'
 import type { ChatAttachment } from './chatAttachments'
 
-type Message = { role: 'user' | 'assistant'; content: string }
+type Message = { role: 'user' | 'assistant'; content: string; model?: string }
+function isModel(value: unknown): value is string { return typeof value === 'string' && value.trim().length > 0 && value.length <= 128 }
 function isMessages(value: unknown): value is Message[] {
   return Array.isArray(value) && value.length <= 100 && value.length % 2 === 0 &&
     value.every((message, index) => message !== null && typeof message === 'object' &&
       message.role === (index % 2 === 0 ? 'user' : 'assistant') &&
       typeof message.content === 'string' && message.content.trim().length > 0 &&
-      message.content.length <= 6000)
+      message.content.length <= 6000 && (message.model === undefined || isModel(message.model)))
 }
 function isDraft(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 3000
@@ -41,6 +43,8 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
     'codecircuit.chat.messages.v1', [], isMessages)
   const [draft, setDraft, draftError] = usePersistentState<string>(
     'codecircuit.chat.draft.v1', '', isDraft)
+  const [model, setModel, modelStorageError] = usePersistentState<string>('codecircuit.chat.model.v1', 'qwen2.5-coder:7b', isModel)
+  const [modelReady, setModelReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -127,7 +131,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
 
   async function send() {
     const question = draft.trim()
-    if (!question || active.current || messages.length >= 100 || listening || pendingPdf || readingFile || (attachment && !allowAttachment)) return
+    if (!question || !modelReady || active.current || messages.length >= 100 || listening || pendingPdf || readingFile || (attachment && !allowAttachment)) return
     const prompt = attachmentPrompt(question, attachment)
     const controller = new AbortController()
     active.current = controller
@@ -138,7 +142,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
     try {
       const response = await fetch('/api/chat', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: contextFor(messages, prompt) }), signal: controller.signal,
+        body: JSON.stringify({ model, messages: contextFor(messages, prompt).map(({ role, content }) => ({ role, content })) }), signal: controller.signal,
       })
       const result: unknown = await response.json()
       if (!response.ok) {
@@ -147,10 +151,10 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
         throw new Error(detail)
       }
       if (!result || typeof result !== 'object' || !('content' in result) ||
-          typeof result.content !== 'string' || !result.content.trim() || result.content.length > 6000) {
+          typeof result.content !== 'string' || !result.content.trim() || result.content.length > 6000 || !('model' in result) || !isModel(result.model)) {
         throw new Error('The backend returned an invalid reply.')
       }
-      setMessages([...messages, { role: 'user', content: prompt }, { role: 'assistant', content: result.content }])
+      setMessages([...messages, { role: 'user', content: prompt }, { role: 'assistant', content: result.content, model: result.model }])
       setDraft('')
       removeAttachment()
       if ('truncated' in result && result.truncated) setNotice('The reply reached its length limit. Ask a follow-up to continue.')
@@ -177,9 +181,10 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
   return <section className="personal-ai">
     <span className="eyebrow">YOUR LOCAL ASSISTANT</span>
     <h1>Personal AI</h1>
-    <p className="panel-description">Ask about studying, writing, planning, or code. Uses your installed qwen2.5-coder:7b model; general answers may be less capable than a dedicated chat model.</p>
+    <p className="panel-description">Ask about studying, writing, planning, or code. Choose an installed local model below. A general-purpose model may give better everyday answers than a coding model.</p>
     <p className="panel-description">Messages stay in this browser and are sent to your local backend and Ollama. Only attachment text you preview and approve is included when you send. Voice dictation requires separate permission below. Web browsing is not connected.</p>
-    {(historyError || draftError) && <p role="alert">{historyError || draftError}</p>}
+    {(historyError || draftError || modelStorageError) && <p role="alert">{historyError || draftError || modelStorageError}</p>}
+    <ChatModelPicker model={model} setModel={setModel} busy={busy} onReady={setModelReady} />
     <div className="chat-actions">
       <button className="secondary-button" disabled={busy || messages.length === 0} onClick={exportChat}>Export conversation</button>
       <button className="secondary-button" disabled={busy || messages.length === 0} onClick={() => {
@@ -192,6 +197,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
       {messages.length === 0 && <div className="panel"><h2>What would you like help with?</h2><p>Try: Explain how rain forms, or help me plan a study session.</p></div>}
       {messages.map((message, index) => <article key={index} className={`panel chat-message chat-${message.role}`}>
         <h2>{message.role === 'user' ? 'You' : 'Personal AI'}</h2>
+        {message.model && <p className="panel-description">Model: {message.model}</p>}
         <div className="chat-text">{message.content}</div>
       </article>)}
     </div>
@@ -225,7 +231,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
         </section>}
       </div>
       <p className="panel-description">{draft.length}/3000 characters · {messages.length / 2}/50 exchanges saved</p>
-      <button className="primary-button" type="submit" disabled={busy || listening || Boolean(pendingPdf) || readingFile || !draft.trim() || messages.length >= 100 || Boolean(attachment && !allowAttachment)}>{busy ? 'Thinking…' : 'Send message'}</button>
+      <button className="primary-button" type="submit" disabled={busy || !modelReady || listening || Boolean(pendingPdf) || readingFile || !draft.trim() || messages.length >= 100 || Boolean(attachment && !allowAttachment)}>{busy ? 'Thinking…' : 'Send message'}</button>
       {busy && <button className="secondary-button" type="button" onClick={() => active.current?.abort()}>Stop waiting</button>}
       {messages.length >= 100 && <p>Conversation full. Export it and start a new conversation.</p>}
       {busy && <p role="status">Waiting for your local model…</p>}

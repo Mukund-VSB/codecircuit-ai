@@ -4,6 +4,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.ai_service import MODEL, OLLAMA_URL
+from backend.chat_models import list_chat_models
 
 
 class ChatMessage(BaseModel):
@@ -14,6 +15,7 @@ class ChatMessage(BaseModel):
 
 class ChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    model: str = Field(default=MODEL, min_length=1, max_length=128)
     messages: list[ChatMessage] = Field(min_length=1, max_length=21)
 
     @model_validator(mode="after")
@@ -36,6 +38,9 @@ class ChatReply(BaseModel):
 
 
 async def chat_reply(request: ChatRequest) -> ChatReply:
+    installed = await list_chat_models()
+    if request.model not in installed.models:
+        raise RuntimeError("The selected local model is unavailable. Refresh models and choose an installed model.")
     system = (
         "You are Personal AI in CodeCircuit.AI, a general-purpose conversational assistant. "
         "Help with explanations, studying, planning, writing, and coding. "
@@ -47,8 +52,15 @@ async def chat_reply(request: ChatRequest) -> ChatReply:
     )
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(180, connect=5), trust_env=False) as client:
+            metadata = await client.post("http://127.0.0.1:11434/api/show", json={"model": request.model})
+            metadata.raise_for_status()
+            details = metadata.json()
+            if not isinstance(details, dict) or details.get("remote_host") or details.get("remote_model"):
+                raise RuntimeError("Only models running locally are allowed for Personal AI.")
+            if not isinstance(details.get("capabilities"), list) or "completion" not in details["capabilities"]:
+                raise RuntimeError("The selected model does not support chat. Choose a text-generation model.")
             response = await client.post(OLLAMA_URL, json={
-                "model": MODEL, "stream": False,
+                "model": request.model, "stream": False,
                 "messages": [{"role": "system", "content": system}] +
                             [message.model_dump() for message in request.messages],
                 "options": {"temperature": 0.5, "num_ctx": 8192, "num_predict": 1024},
@@ -70,5 +82,5 @@ async def chat_reply(request: ChatRequest) -> ChatReply:
     content = message.get("content") if isinstance(message, dict) else None
     if not isinstance(content, str) or not content.strip():
         raise RuntimeError("The AI returned an empty reply. Try again.")
-    return ChatReply(content=content[:6000], model=MODEL,
+    return ChatReply(content=content[:6000], model=request.model,
                      truncated=len(content) > 6000 or data.get("done_reason") == "length")

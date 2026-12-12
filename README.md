@@ -210,7 +210,7 @@ Do not commit API keys, `.env` files, virtual environments, dependency folders, 
 
 Personal AI supports general conversation using the installed local model, with browser-saved messages and drafts, JSON export, and follow-up context. The latest complete exchanges are sent within a 12,000-character budget (up to ten prior exchanges). Conversations hold up to 50 exchanges. Replies are shown as plain text; model text cannot render HTML.
 
-The installed coding model is reused initially and may be weaker for general conversation. Optional text attachments support one UTF-8 text/source file up to 16 KB and 2,500 characters, with a preview and per-file approval before sending to local Ollama. Sent file contents become part of browser chat history and exports. Unsent attachments are kept in memory and must be reselected after refresh. PDF text extraction supports up to 1 MB and 20 pages. Office, image, and archive parsing are not supported. Browser dictation and device-voice read-aloud are available where supported. No browsing or external AI provider is connected yet. Stop waiting cancels the browser request; the local generation may still finish. This remains a local single-user application.
+Personal AI defaults to the coding model, with a saved selector for other installed local text-generation models. Coding models may be weaker for general conversation. Optional text attachments support one UTF-8 text/source file up to 16 KB and 2,500 characters, with a preview and per-file approval before sending to local Ollama. Sent file contents become part of browser chat history and exports. Unsent attachments are kept in memory and must be reselected after refresh. PDF text extraction supports up to 1 MB and 20 pages. Office, image, and archive parsing are not supported. Browser dictation and device-voice read-aloud are available where supported. No browsing or external AI provider is connected yet. Stop waiting cancels the browser request; the local generation may still finish. This remains a local single-user application.
 
 ## Planned extensions
 
@@ -259,3 +259,11 @@ Selecting a PDF does not immediately upload it. Click **Extract PDF text locally
 The preview must fit 2,500 characters, including page labels; longer documents are rejected without silent truncation. Pages without readable text are counted. Images, charts, layout, and scanned pages without text are not interpreted. OCR and passwords are not supported. Review the preview and separately approve inclusion in local Ollama chat. Approved text is stored in browser conversation history and exports; unsubmitted previews are held only in memory.
 
 This is local-only functionality. Further upload hardening is required before a public multi-user deployment. Text extraction limitations are described in the [pypdf documentation](https://pypdf.readthedocs.io/en/stable/user/extract-text.html).
+
+## Choosing a Personal AI model
+
+Personal AI lists installed local Ollama models and remembers your selection in browser storage. Refresh models after installing or removing a model through Ollama. Missing saved models remain visible as unavailable; the application does not silently choose another model. New replies record which model generated them; older replies without metadata remain readable.
+
+The backend checks installation and chat capabilities before generation and rejects remote/cloud models. This screen never downloads a model, changes the coding tools' model, or accepts a custom provider URL. If you switch models mid-conversation, the recent conversation context is still shared with the newly selected local model. Availability does not guarantee your laptop has enough memory to run every installed model.
+
+API references: [Ollama local models](https://github.com/ollama/ollama/blob/main/docs/api.md#list-local-models) and [model metadata](https://github.com/ollama/ollama/blob/main/api/types.go).
