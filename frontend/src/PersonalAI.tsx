@@ -1,22 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
+import { isChatLibrary, isModel, migrateLegacyChat, newSession, updateChat } from './chatSessions'
+import type { ChatLibrary, Message } from './chatSessions'
 import VoiceControls from './VoiceControls'
 import ChatModelPicker from './ChatModelPicker'
 import { usePersistentState } from './usePersistentState'
 import { attachmentAccept, attachmentByteLimit, attachmentPrompt, decodeAttachment } from './chatAttachments'
 import type { ChatAttachment } from './chatAttachments'
-
-type Message = { role: 'user' | 'assistant'; content: string; model?: string }
-function isModel(value: unknown): value is string { return typeof value === 'string' && value.trim().length > 0 && value.length <= 128 }
-function isMessages(value: unknown): value is Message[] {
-  return Array.isArray(value) && value.length <= 100 && value.length % 2 === 0 &&
-    value.every((message, index) => message !== null && typeof message === 'object' &&
-      message.role === (index % 2 === 0 ? 'user' : 'assistant') &&
-      typeof message.content === 'string' && message.content.trim().length > 0 &&
-      message.content.length <= 6000 && (message.model === undefined || isModel(message.model)))
-}
-function isDraft(value: unknown): value is string {
-  return typeof value === 'string' && value.length <= 3000
-}
 
 // Keep complete exchanges, bounded independently of the visible conversation.
 function contextFor(messages: Message[], prompt: string): Message[] {
@@ -39,10 +29,17 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!visible) setListening(false)
   }, [visible])
-  const [messages, setMessages, historyError] = usePersistentState<Message[]>(
-    'codecircuit.chat.messages.v1', [], isMessages)
-  const [draft, setDraft, draftError] = usePersistentState<string>(
-    'codecircuit.chat.draft.v1', '', isDraft)
+  const [legacy] = useState(() => migrateLegacyChat((key) => window.localStorage.getItem(key), crypto.randomUUID()))
+  const [library, setLibrary, historyError] = usePersistentState<ChatLibrary>('codecircuit.chat.sessions.v1', legacy.library, isChatLibrary)
+  const session = library.sessions.find((item) => item.id === library.activeId)!
+  const messages = session.messages
+  const draft = session.draft
+  const setDraft: Dispatch<SetStateAction<string>> = useCallback((update) => {
+    setLibrary((previous) => updateChat(previous, session.id, (current) => ({ ...current,
+      draft: typeof update === 'function' ? update(current.draft) : update,
+    })))
+  }, [session.id, setLibrary])
+  const [renameTitle, setRenameTitle] = useState('')
   const [model, setModel, modelStorageError] = usePersistentState<string>('codecircuit.chat.model.v1', 'qwen2.5-coder:7b', isModel)
   const [modelReady, setModelReady] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -154,8 +151,11 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
           typeof result.content !== 'string' || !result.content.trim() || result.content.length > 6000 || !('model' in result) || !isModel(result.model)) {
         throw new Error('The backend returned an invalid reply.')
       }
-      setMessages([...messages, { role: 'user', content: prompt }, { role: 'assistant', content: result.content, model: result.model }])
-      setDraft('')
+      const reply: Message = { role: 'assistant', content: result.content, model: result.model }
+      setLibrary((previous) => updateChat(previous, session.id, (current) => ({ ...current,
+        title: current.messages.length === 0 && current.title === 'New conversation' ? question.slice(0, 60) : current.title,
+        messages: [...current.messages, { role: 'user', content: prompt }, reply], draft: '',
+      })))
       removeAttachment()
       if ('truncated' in result && result.truncated) setNotice('The reply reached its length limit. Ask a follow-up to continue.')
     } catch (caught: unknown) {
@@ -169,7 +169,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
   }
 
   function exportChat() {
-    const blob = new Blob([JSON.stringify({ application: 'CodeCircuit.AI', messages }, null, 2)], { type: 'application/json' })
+    const blob = new Blob([JSON.stringify({ application: 'CodeCircuit.AI', title: session.title, messages, draft }, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
@@ -183,16 +183,43 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
     <h1>Personal AI</h1>
     <p className="panel-description">Ask about studying, writing, planning, or code. Choose an installed local model below. A general-purpose model may give better everyday answers than a coding model.</p>
     <p className="panel-description">Messages stay in this browser and are sent to your local backend and Ollama. Only attachment text you preview and approve is included when you send. Voice dictation requires separate permission below. Web browsing is not connected.</p>
-    {(historyError || draftError || modelStorageError) && <p role="alert">{historyError || draftError || modelStorageError}</p>}
+    {(historyError || legacy.error || modelStorageError) && <p role="alert">{historyError || legacy.error || modelStorageError}</p>}
     <ChatModelPicker model={model} setModel={setModel} busy={busy} onReady={setModelReady} />
     <div className="chat-actions">
-      <button className="secondary-button" disabled={busy || messages.length === 0} onClick={exportChat}>Export conversation</button>
-      <button className="secondary-button" disabled={busy || messages.length === 0} onClick={() => {
-        if (window.confirm('Clear this conversation from this browser? Export it first if you need a copy. Your draft and any unsent attachment will remain.')) {
-          setMessages([]); setError(''); setNotice('')
-        }
+      <button className="secondary-button" disabled={busy || (messages.length === 0 && !draft.trim())} onClick={exportChat}>Export conversation</button>
+      <button className="secondary-button" disabled={busy || listening || readingFile || Boolean(attachment || pendingPdf) || library.sessions.length >= 20} onClick={() => {
+        const next = newSession(crypto.randomUUID())
+        setLibrary((previous) => ({ ...previous, activeId: next.id, sessions: [...previous.sessions, next] }))
+        setError(''); setNotice(''); setRenameTitle('')
       }}>New conversation</button>
     </div>
+    <section className="panel chat-session-picker" aria-label="Saved conversations">
+      <label htmlFor="chat-session">Saved conversations ({library.sessions.length}/20)</label>
+      <select id="chat-session" value={session.id} disabled={busy || listening || readingFile || Boolean(attachment || pendingPdf)} onChange={(event) => {
+        const id = event.target.value
+        setLibrary((previous) => ({ ...previous, activeId: id }))
+        setError(''); setNotice(''); setRenameTitle('')
+      }}>
+        {library.sessions.map((item, index) => <option key={item.id} value={item.id}>{index + 1}. {item.title}</option>)}
+      </select>
+      <p className="panel-description">Each conversation keeps its own messages and draft in this browser. New conversation preserves the current chat. Remove any unsent attachment before switching. Browser storage is limited; export important chats.</p>
+      <label htmlFor="chat-title">Rename current conversation</label>
+      <input id="chat-title" maxLength={80} value={renameTitle} disabled={busy} placeholder={session.title} onChange={(event) => setRenameTitle(event.target.value)} />
+      <button type="button" className="secondary-button" disabled={busy || !renameTitle.trim()} onClick={() => {
+        const title = renameTitle.trim()
+        setLibrary((previous) => updateChat(previous, session.id, (current) => ({ ...current, title })))
+        setRenameTitle(''); setNotice('Conversation renamed.')
+      }}>Rename conversation</button>
+      <button type="button" className="secondary-button" disabled={busy || listening || readingFile || Boolean(attachment || pendingPdf)} onClick={() => {
+        if (!window.confirm('Delete this conversation and its draft from this browser? Export it first if you need a copy.')) return
+        setLibrary((previous) => {
+          const remaining = previous.sessions.filter((item) => item.id !== session.id)
+          const sessions = remaining.length ? remaining : [newSession(crypto.randomUUID())]
+          return { ...previous, sessions, activeId: sessions[0].id }
+        })
+        setError(''); setNotice('Conversation deleted.'); setRenameTitle('')
+      }}>Delete current conversation</button>
+    </section>
     <div className="chat-transcript" aria-label="Conversation">
       {messages.length === 0 && <div className="panel"><h2>What would you like help with?</h2><p>Try: Explain how rain forms, or help me plan a study session.</p></div>}
       {messages.map((message, index) => <article key={index} className={`panel chat-message chat-${message.role}`}>
@@ -203,7 +230,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
     </div>
     <p className="panel-description">Only the most recent complete exchanges that fit the context limit are sent (up to 10 exchanges). Older messages remain visible. AI answers can be incorrect.</p>
     <form className="panel chat-composer" onSubmit={(event) => { event.preventDefault(); void send() }}>
-      {visible && <VoiceControls active={visible} busy={busy} draft={draft} setDraft={setDraft}
+      {visible && <VoiceControls key={session.id} active={visible} busy={busy} draft={draft} setDraft={setDraft}
         reply={messages.at(-1)?.role === 'assistant' ? messages.at(-1)!.content : ''} onListening={setListening} />}
       <label htmlFor="chat-prompt">Message</label>
       <textarea id="chat-prompt" maxLength={3000} value={draft} disabled={busy}

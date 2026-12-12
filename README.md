@@ -267,3 +267,16 @@ Personal AI lists installed local Ollama models and remembers your selection in 
 The backend checks installation and chat capabilities before generation and rejects remote/cloud models. This screen never downloads a model, changes the coding tools' model, or accepts a custom provider URL. If you switch models mid-conversation, the recent conversation context is still shared with the newly selected local model. Availability does not guarantee your laptop has enough memory to run every installed model.
 
 API references: [Ollama local models](https://github.com/ollama/ollama/blob/main/docs/api.md#list-local-models) and [model metadata](https://github.com/ollama/ollama/blob/main/api/types.go).
+
+## Saved conversations
+
+Personal AI keeps up to 20 named conversations, each with its own messages and unsent draft. New conversation preserves the previous chat; the selector restores another chat's history and draft. Rename chats for easier navigation. A first message supplies a default title. Explicit Delete current conversation asks for confirmation; export important conversations first. Single-chat exports include the title, messages, and draft.
+
+Earlier single-chat history and draft are migrated into Earlier conversation on first use; original storage keys are retained. Existing model metadata is preserved. Conversations stay in this browser, not in the project database or GitHub. Browser quota errors are shown without erasing the in-memory copy. Multiple browser tabs do not merge simultaneous chat edits; use one tab for chat editing until server-backed accounts are added.
+
+Session migration and isolation checks:
+
+```bat
+cd frontend
+node --experimental-strip-types --test tests/chatSessions.test.mjs tests/chatAttachments.test.mjs tests/voiceSession.test.mjs
+```
