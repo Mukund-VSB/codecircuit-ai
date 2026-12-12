@@ -66,3 +66,9 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .chat-composer label { display: block; margin-bottom: 12px; font-weight: 600; }
 .chat-composer textarea { width: 100%; resize: vertical; padding: 14px; border: 1px solid var(--border-strong); border-radius: 10px; color: var(--foreground); background: var(--page); }
 .chat-composer button { margin: 0 12px 12px 0; }
+
+.chat-attachment { margin: 22px 0; padding: 18px; border: 1px solid var(--border); border-radius: 12px; }
+.chat-attachment input[type="file"] { max-width: 100%; color: var(--foreground); }
+.attachment-preview { max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 14px; background: var(--page); border-radius: 8px; font-size: 13px; }
+.chat-composer .attachment-consent { display: flex; align-items: flex-start; gap: 10px; font-weight: normal; line-height: 1.5; }
+.attachment-consent input { margin-top: 5px; flex-shrink: 0; }

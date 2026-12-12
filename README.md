@@ -210,13 +210,13 @@ Do not commit API keys, `.env` files, virtual environments, dependency folders, 
 
 Personal AI supports general conversation using the installed local model, with browser-saved messages and drafts, JSON export, and follow-up context. The latest complete exchanges are sent within a 12,000-character budget (up to ten prior exchanges). Conversations hold up to 50 exchanges. Replies are shown as plain text; model text cannot render HTML.
 
-The installed coding model is reused initially and may be weaker for general conversation. No browsing, file uploads, voice recognition, or external provider is connected yet. Stop waiting cancels the browser request; the local generation may still finish. This remains a local single-user application.
+The installed coding model is reused initially and may be weaker for general conversation. Optional text attachments support one UTF-8 text/source file up to 16 KB and 2,500 characters, with a preview and per-file approval before sending to local Ollama. Sent file contents become part of browser chat history and exports. Unsent attachments are kept in memory and must be reselected after refresh. PDF, Office, image, and archive parsing are not supported. No browsing, voice recognition, or external provider is connected yet. Stop waiting cancels the browser request; the local generation may still finish. This remains a local single-user application.
 
 ## Planned extensions
 
 These are planned, not current capabilities:
 
-- Extend Personal AI with file uploads, voice interaction, and explicit permissions.
+- Extend Personal AI with additional document formats and voice interaction.
 - Optional external AI-provider integration, subject to provider capabilities and usage limits.
 - User accounts and project ownership.
 - Admin-created practice tests and user attempts.
@@ -227,3 +227,10 @@ The project is maintained as **one integrated repository**.
 ## Author
 
 [Mukund-VSB](https://github.com/Mukund-VSB)
+
+Attachment validation checks (Node 24 or later):
+
+```bat
+cd frontend
+node --experimental-strip-types --test tests/chatAttachments.test.mjs
+```

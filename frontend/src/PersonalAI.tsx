@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 import { usePersistentState } from './usePersistentState'
+import { attachmentAccept, attachmentByteLimit, attachmentPrompt, decodeAttachment } from './chatAttachments'
+import type { ChatAttachment } from './chatAttachments'
 
 type Message = { role: 'user' | 'assistant'; content: string }
 function isMessages(value: unknown): value is Message[] {
@@ -36,10 +38,43 @@ export default function PersonalAI() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const active = useRef<AbortController | null>(null)
+  const [attachment, setAttachment] = useState<ChatAttachment | null>(null)
+  const [fileError, setFileError] = useState('')
+  const [readingFile, setReadingFile] = useState(false)
+  const [allowAttachment, setAllowAttachment] = useState(false)
+  const fileReadVersion = useRef(0)
+  const fileInput = useRef<HTMLInputElement | null>(null)
+
+  function removeAttachment() {
+    fileReadVersion.current += 1
+    setAttachment(null)
+    setAllowAttachment(false)
+    setReadingFile(false)
+    setFileError('')
+    if (fileInput.current) fileInput.current.value = ''
+  }
+
+  async function selectFile(file: File | undefined) {
+    removeAttachment()
+    if (!file) return
+    const version = fileReadVersion.current
+    setReadingFile(true)
+    try {
+      if (file.size > attachmentByteLimit) throw new Error('File exceeds the 16 KB limit.')
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      const result = decodeAttachment(file.name, bytes)
+      if (version === fileReadVersion.current) setAttachment(result)
+    } catch (caught: unknown) {
+      if (version === fileReadVersion.current) setFileError(caught instanceof Error ? caught.message : 'Could not read the file.')
+    } finally {
+      if (version === fileReadVersion.current) setReadingFile(false)
+    }
+  }
 
   async function send() {
-    const prompt = draft.trim()
-    if (!prompt || active.current || messages.length >= 100) return
+    const question = draft.trim()
+    if (!question || active.current || messages.length >= 100 || readingFile || (attachment && !allowAttachment)) return
+    const prompt = attachmentPrompt(question, attachment)
     const controller = new AbortController()
     active.current = controller
     setBusy(true)
@@ -63,6 +98,7 @@ export default function PersonalAI() {
       }
       setMessages([...messages, { role: 'user', content: prompt }, { role: 'assistant', content: result.content }])
       setDraft('')
+      removeAttachment()
       if ('truncated' in result && result.truncated) setNotice('The reply reached its length limit. Ask a follow-up to continue.')
     } catch (caught: unknown) {
       setError(controller.signal.aborted ? 'Stopped waiting for the reply. Your draft is preserved. The local model may still be finishing.' :
@@ -88,12 +124,12 @@ export default function PersonalAI() {
     <span className="eyebrow">YOUR LOCAL ASSISTANT</span>
     <h1>Personal AI</h1>
     <p className="panel-description">Ask about studying, writing, planning, or code. Uses your installed qwen2.5-coder:7b model; general answers may be less capable than a dedicated chat model.</p>
-    <p className="panel-description">Messages stay in this browser and are sent to your local backend and Ollama. No web browsing, file access, or voice controls are connected yet.</p>
+    <p className="panel-description">Messages stay in this browser and are sent to your local backend and Ollama. Only text files you select and approve are included when you send. Web browsing and voice controls are not connected yet.</p>
     {(historyError || draftError) && <p role="alert">{historyError || draftError}</p>}
     <div className="chat-actions">
       <button className="secondary-button" disabled={busy || messages.length === 0} onClick={exportChat}>Export conversation</button>
       <button className="secondary-button" disabled={busy || messages.length === 0} onClick={() => {
-        if (window.confirm('Clear this conversation from this browser? Export it first if you need a copy. Your draft will remain.')) {
+        if (window.confirm('Clear this conversation from this browser? Export it first if you need a copy. Your draft and any unsent attachment will remain.')) {
           setMessages([]); setError(''); setNotice('')
         }
       }}>New conversation</button>
@@ -110,8 +146,23 @@ export default function PersonalAI() {
       <label htmlFor="chat-prompt">Message</label>
       <textarea id="chat-prompt" maxLength={3000} value={draft} disabled={busy}
         onChange={(event) => setDraft(event.target.value)} placeholder="Ask Personal AI…" rows={5} />
+      <div className="chat-attachment">
+        <label htmlFor="chat-file">Attach a text file (optional)</label>
+        <input ref={fileInput} id="chat-file" type="file" accept={attachmentAccept} disabled={busy}
+          onChange={(event) => { void selectFile(event.target.files?.[0]) }} />
+        <p className="panel-description">One UTF-8 text or source file, up to 16 KB and 2,500 characters. PDFs, images, and Office documents are not supported. Selection reads the file in this browser; it is sent only with your message after approval.</p>
+        {readingFile && <p role="status">Reading selected file...</p>}
+        {fileError && <p role="alert" className="settings-warning">{fileError}</p>}
+        {attachment && <section aria-label="Attachment preview">
+          <h3>{attachment.name} ({attachment.text.length} characters)</h3>
+          <pre className="attachment-preview">{attachment.text}</pre>
+          <label className="attachment-consent"><input type="checkbox" checked={allowAttachment} disabled={busy}
+            onChange={(event) => setAllowAttachment(event.target.checked)} /> Include this file text in my next message to local Ollama. It will also be saved in this browser's chat history and included in conversation exports.</label>
+          <button type="button" className="secondary-button" disabled={busy} onClick={removeAttachment}>Remove attachment</button>
+        </section>}
+      </div>
       <p className="panel-description">{draft.length}/3000 characters · {messages.length / 2}/50 exchanges saved</p>
-      <button className="primary-button" type="submit" disabled={busy || !draft.trim() || messages.length >= 100}>{busy ? 'Thinking…' : 'Send message'}</button>
+      <button className="primary-button" type="submit" disabled={busy || readingFile || !draft.trim() || messages.length >= 100 || Boolean(attachment && !allowAttachment)}>{busy ? 'Thinking…' : 'Send message'}</button>
       {busy && <button className="secondary-button" type="button" onClick={() => active.current?.abort()}>Stop waiting</button>}
       {messages.length >= 100 && <p>Conversation full. Export it and start a new conversation.</p>}
       {busy && <p role="status">Waiting for your local model…</p>}
