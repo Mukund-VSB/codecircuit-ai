@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { listProjects } from './projectApi'
+import { getProject, listProjects } from './projectApi'
 import type { ProjectSummary } from './projectApi'
+import { exportProject } from './projectFiles'
 
 type RecentProjectsProps = {
   onOpenProject?: (id: string) => void
@@ -18,9 +19,15 @@ export default function RecentProjects({
 }: RecentProjectsProps) {
   const [projects, setProjects] = useState<ProjectSummary[]>([])
   const [loading, setLoading] = useState(false)
+  const [exportingId, setExportingId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [exportError, setExportError] = useState('')
+  const [notice, setNotice] = useState('')
   const [checkedAt, setCheckedAt] = useState<string | null>(null)
+
   const requestNumber = useRef(0)
+  const exportInProgress = useRef(false)
+  const mounted = useRef(false)
 
   async function refresh() {
     const currentRequest = ++requestNumber.current
@@ -50,10 +57,50 @@ export default function RecentProjects({
     }
   }
 
+  async function downloadProject(id: string) {
+    if (exportInProgress.current) {
+      return
+    }
+
+    exportInProgress.current = true
+    setExportingId(id)
+    setExportError('')
+    setNotice('')
+
+    try {
+      const project = await getProject(id)
+
+      if (!mounted.current) {
+        return
+      }
+
+      exportProject(project)
+      setNotice(
+        `Download requested for "${project.name}", version ${project.version}. Check your browser downloads.`,
+      )
+    } catch (caught: unknown) {
+      if (mounted.current) {
+        setExportError(
+          caught instanceof Error
+            ? caught.message
+            : 'Could not export the project.',
+        )
+      }
+    } finally {
+      exportInProgress.current = false
+
+      if (mounted.current) {
+        setExportingId(null)
+      }
+    }
+  }
+
   useEffect(() => {
+    mounted.current = true
     void refresh()
 
     return () => {
+      mounted.current = false
       requestNumber.current += 1
     }
   }, [])
@@ -62,7 +109,7 @@ export default function RecentProjects({
     <section
       className="panel"
       aria-labelledby="recent-heading"
-      aria-busy={loading}
+      aria-busy={loading || exportingId !== null}
     >
       <div
         style={{
@@ -78,7 +125,7 @@ export default function RecentProjects({
         <button
           type="button"
           className="secondary-button"
-          disabled={loading}
+          disabled={loading || exportingId !== null}
           onClick={() => void refresh()}
         >
           {loading ? 'Loading…' : 'Refresh'}
@@ -87,6 +134,7 @@ export default function RecentProjects({
 
       <p className="panel-description">
         Named projects saved in your local backend database.
+        Export downloads the latest database version, not unsaved editor changes.
       </p>
 
       {loading && (
@@ -100,6 +148,18 @@ export default function RecentProjects({
           {error}
           {projects.length > 0 &&
             ' The list below is from the previous successful check.'}
+        </p>
+      )}
+
+      {exportError && (
+        <p role="alert" style={{ color: '#ffb4b4', lineHeight: 1.8 }}>
+          {exportError}
+        </p>
+      )}
+
+      {notice && (
+        <p role="status" className="panel-description">
+          {notice}
         </p>
       )}
 
@@ -150,14 +210,33 @@ export default function RecentProjects({
               Updated: {new Date(project.updated_at).toLocaleString()}
             </p>
 
-            <button
-              type="button"
-              className="secondary-button"
-              disabled={!onOpenProject || loading}
-              onClick={() => onOpenProject?.(project.id)}
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 10,
+              }}
             >
-              Open in Compiler
-            </button>
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={
+                  !onOpenProject || loading || exportingId !== null
+                }
+                onClick={() => onOpenProject?.(project.id)}
+              >
+                Open in Compiler
+              </button>
+
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={loading || exportingId !== null}
+                onClick={() => void downloadProject(project.id)}
+              >
+                {exportingId === project.id ? 'Exporting…' : 'Export'}
+              </button>
+            </div>
           </article>
         ))}
       </div>

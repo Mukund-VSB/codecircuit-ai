@@ -5,6 +5,7 @@ import Reviewer from './Reviewer'
 import Practice from './Practice'
 import ServiceReadiness from './ServiceReadiness'
 import RecentProjects from './RecentProjects'
+import ProjectImportPanel from './ProjectImportPanel'
 import { getProject } from './projectApi'
 import type { CompilerTransfer, Language } from './workspaceTypes'
 import './App.css'
@@ -67,6 +68,8 @@ function App() {
   const [transfer, setTransfer] = useState<CompilerTransfer | null>(null)
   const [loadingProject, setLoadingProject] = useState(false)
   const [projectError, setProjectError] = useState('')
+  const [projectListVersion, setProjectListVersion] = useState(0)
+
   const navigationVersion = useRef(0)
   const projectRequestInProgress = useRef(false)
 
@@ -105,7 +108,6 @@ function App() {
     try {
       const project = await getProject(id)
 
-      // Do not interrupt the user if they navigated elsewhere while loading.
       if (navigationVersion.current !== startedAtNavigation) {
         return
       }
@@ -286,6 +288,7 @@ function App() {
 
             <div className="bottom-grid">
               <RecentProjects
+                key={projectListVersion}
                 onOpenProject={
                   loadingProject
                     ? undefined
@@ -294,6 +297,13 @@ function App() {
               />
               <ServiceReadiness />
             </div>
+
+            <ProjectImportPanel
+              onImported={() => {
+                setProjectError('')
+                setProjectListVersion((previous) => previous + 1)
+              }}
+            />
           </>
         )}
 
