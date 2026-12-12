@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { isChatLibrary, isModel, migrateLegacyChat, newSession, updateChat } from './chatSessions'
 import type { ChatLibrary, Message } from './chatSessions'
@@ -34,11 +34,11 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
   const session = library.sessions.find((item) => item.id === library.activeId)!
   const messages = session.messages
   const draft = session.draft
-  const setDraft: Dispatch<SetStateAction<string>> = useCallback((update) => {
+  const setDraft: Dispatch<SetStateAction<string>> = (update) => {
     setLibrary((previous) => updateChat(previous, session.id, (current) => ({ ...current,
       draft: typeof update === 'function' ? update(current.draft) : update,
     })))
-  }, [session.id, setLibrary])
+  }
   const [renameTitle, setRenameTitle] = useState('')
   const [model, setModel, modelStorageError] = usePersistentState<string>('codecircuit.chat.model.v1', 'qwen2.5-coder:7b', isModel)
   const [modelReady, setModelReady] = useState(false)
