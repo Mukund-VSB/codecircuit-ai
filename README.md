@@ -210,13 +210,13 @@ Do not commit API keys, `.env` files, virtual environments, dependency folders, 
 
 Personal AI supports general conversation using the installed local model, with browser-saved messages and drafts, JSON export, and follow-up context. The latest complete exchanges are sent within a 12,000-character budget (up to ten prior exchanges). Conversations hold up to 50 exchanges. Replies are shown as plain text; model text cannot render HTML.
 
-The installed coding model is reused initially and may be weaker for general conversation. Optional text attachments support one UTF-8 text/source file up to 16 KB and 2,500 characters, with a preview and per-file approval before sending to local Ollama. Sent file contents become part of browser chat history and exports. Unsent attachments are kept in memory and must be reselected after refresh. PDF, Office, image, and archive parsing are not supported. No browsing, voice recognition, or external provider is connected yet. Stop waiting cancels the browser request; the local generation may still finish. This remains a local single-user application.
+The installed coding model is reused initially and may be weaker for general conversation. Optional text attachments support one UTF-8 text/source file up to 16 KB and 2,500 characters, with a preview and per-file approval before sending to local Ollama. Sent file contents become part of browser chat history and exports. Unsent attachments are kept in memory and must be reselected after refresh. PDF, Office, image, and archive parsing are not supported. Browser dictation and device-voice read-aloud are available where supported. No browsing or external AI provider is connected yet. Stop waiting cancels the browser request; the local generation may still finish. This remains a local single-user application.
 
 ## Planned extensions
 
 These are planned, not current capabilities:
 
-- Extend Personal AI with additional document formats and voice interaction.
+- Extend Personal AI with additional document formats and dedicated offline speech models.
 - Optional external AI-provider integration, subject to provider capabilities and usage limits.
 - User accounts and project ownership.
 - Admin-created practice tests and user attempts.
@@ -233,4 +233,21 @@ Attachment validation checks (Node 24 or later):
 ```bat
 cd frontend
 node --experimental-strip-types --test tests/chatAttachments.test.mjs
+```
+
+## Voice controls
+
+Personal AI offers explicit-start dictation into the editable message draft. It never sends messages or executes commands automatically. Microphone consent is required each time the voice panel opens; browser microphone permission is also required. Recording stops after one utterance or 30 seconds, on Stop dictation, or when leaving Personal AI. Dictation appends up to the 3,000-character draft limit.
+
+On-device-only recognition is the default. Browsers or language packs that do not support it show a useful error. A separate unchecked opt-in allows the browser's recognition service, which may send audio to the browser provider. This does not use Ollama for speech recognition. No recording files are stored by this application. Browser-service processing is subject to the browser provider's policies.
+
+Read latest reply uses only speech-synthesis voices reported as local to the device. Playback starts only on a button click and stops when leaving the chat. Voice availability and language coverage depend on the browser and operating system. Voice controls are unsupported in some embedded browsers; text chat remains available.
+
+Reference: [MDN SpeechRecognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition).
+
+Voice lifecycle tests use a fake recognition engine without activating a microphone:
+
+```bat
+cd frontend
+node --experimental-strip-types --test tests/voiceSession.test.mjs tests/chatAttachments.test.mjs
 ```

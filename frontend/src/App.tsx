@@ -356,7 +356,7 @@ function App() {
         {chatOpened && (
           <div hidden={page !== 'Personal AI'}>
             <Suspense fallback={<p role="status">Loading Personal AI...</p>}>
-              <PersonalAI />
+              <PersonalAI active={page === 'Personal AI'} />
             </Suspense>
           </div>
         )}

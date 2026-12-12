@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import VoiceControls from './VoiceControls'
 import { usePersistentState } from './usePersistentState'
 import { attachmentAccept, attachmentByteLimit, attachmentPrompt, decodeAttachment } from './chatAttachments'
 import type { ChatAttachment } from './chatAttachments'
@@ -29,7 +30,13 @@ function contextFor(messages: Message[], prompt: string): Message[] {
   return context
 }
 
-export default function PersonalAI() {
+export default function PersonalAI({ active: visible = true }: { active?: boolean }) {
+  const [listening, setListening] = useState(false)
+  useEffect(() => {
+    // Navigation ends microphone use; clear the corresponding send guard.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!visible) setListening(false)
+  }, [visible])
   const [messages, setMessages, historyError] = usePersistentState<Message[]>(
     'codecircuit.chat.messages.v1', [], isMessages)
   const [draft, setDraft, draftError] = usePersistentState<string>(
@@ -73,7 +80,7 @@ export default function PersonalAI() {
 
   async function send() {
     const question = draft.trim()
-    if (!question || active.current || messages.length >= 100 || readingFile || (attachment && !allowAttachment)) return
+    if (!question || active.current || messages.length >= 100 || listening || readingFile || (attachment && !allowAttachment)) return
     const prompt = attachmentPrompt(question, attachment)
     const controller = new AbortController()
     active.current = controller
@@ -124,7 +131,7 @@ export default function PersonalAI() {
     <span className="eyebrow">YOUR LOCAL ASSISTANT</span>
     <h1>Personal AI</h1>
     <p className="panel-description">Ask about studying, writing, planning, or code. Uses your installed qwen2.5-coder:7b model; general answers may be less capable than a dedicated chat model.</p>
-    <p className="panel-description">Messages stay in this browser and are sent to your local backend and Ollama. Only text files you select and approve are included when you send. Web browsing and voice controls are not connected yet.</p>
+    <p className="panel-description">Messages stay in this browser and are sent to your local backend and Ollama. Only text files you select and approve are included when you send. Voice dictation requires separate permission below. Web browsing is not connected.</p>
     {(historyError || draftError) && <p role="alert">{historyError || draftError}</p>}
     <div className="chat-actions">
       <button className="secondary-button" disabled={busy || messages.length === 0} onClick={exportChat}>Export conversation</button>
@@ -143,6 +150,8 @@ export default function PersonalAI() {
     </div>
     <p className="panel-description">Only the most recent complete exchanges that fit the context limit are sent (up to 10 exchanges). Older messages remain visible. AI answers can be incorrect.</p>
     <form className="panel chat-composer" onSubmit={(event) => { event.preventDefault(); void send() }}>
+      {visible && <VoiceControls active={visible} busy={busy} draft={draft} setDraft={setDraft}
+        reply={messages.at(-1)?.role === 'assistant' ? messages.at(-1)!.content : ''} onListening={setListening} />}
       <label htmlFor="chat-prompt">Message</label>
       <textarea id="chat-prompt" maxLength={3000} value={draft} disabled={busy}
         onChange={(event) => setDraft(event.target.value)} placeholder="Ask Personal AI…" rows={5} />
@@ -162,7 +171,7 @@ export default function PersonalAI() {
         </section>}
       </div>
       <p className="panel-description">{draft.length}/3000 characters · {messages.length / 2}/50 exchanges saved</p>
-      <button className="primary-button" type="submit" disabled={busy || readingFile || !draft.trim() || messages.length >= 100 || Boolean(attachment && !allowAttachment)}>{busy ? 'Thinking…' : 'Send message'}</button>
+      <button className="primary-button" type="submit" disabled={busy || listening || readingFile || !draft.trim() || messages.length >= 100 || Boolean(attachment && !allowAttachment)}>{busy ? 'Thinking…' : 'Send message'}</button>
       {busy && <button className="secondary-button" type="button" onClick={() => active.current?.abort()}>Stop waiting</button>}
       {messages.length >= 100 && <p>Conversation full. Export it and start a new conversation.</p>}
       {busy && <p role="status">Waiting for your local model…</p>}
