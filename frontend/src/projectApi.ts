@@ -121,12 +121,14 @@ async function requestJson(
       throw new Error(
         'The project request timed out. Refresh the project list ' +
         'before retrying a save; it may have completed.',
+        { cause: error },
       )
     }
 
     if (error instanceof TypeError) {
       throw new Error(
         'Could not reach project storage. Check the backend is running.',
+        { cause: error },
       )
     }
 

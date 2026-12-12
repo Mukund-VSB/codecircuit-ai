@@ -97,6 +97,8 @@ export default function RecentProjects({
 
   useEffect(() => {
     mounted.current = true
+    // Begin the external API subscription and expose its pending state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh()
 
     return () => {
@@ -144,7 +146,7 @@ export default function RecentProjects({
       )}
 
       {error && (
-        <p role="alert" style={{ color: '#ffb4b4', lineHeight: 1.8 }}>
+        <p role="alert" style={{ color: 'var(--error)', lineHeight: 1.8 }}>
           {error}
           {projects.length > 0 &&
             ' The list below is from the previous successful check.'}
@@ -152,7 +154,7 @@ export default function RecentProjects({
       )}
 
       {exportError && (
-        <p role="alert" style={{ color: '#ffb4b4', lineHeight: 1.8 }}>
+        <p role="alert" style={{ color: 'var(--error)', lineHeight: 1.8 }}>
           {exportError}
         </p>
       )}
@@ -189,9 +191,9 @@ export default function RecentProjects({
             key={project.id}
             style={{
               padding: 16,
-              border: '1px solid #344362',
+              border: '1px solid var(--border-strong)',
               borderRadius: 10,
-              background: '#0d1119',
+              background: 'var(--page)',
             }}
           >
             <h3

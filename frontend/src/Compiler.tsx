@@ -383,7 +383,7 @@ export default function Compiler({
       </p>
 
       {storageErrors.map((message) => (
-        <p key={message} role="alert" style={{ color: '#f2cc8f' }}>
+        <p key={message} role="alert" style={{ color: 'var(--warning)' }}>
           {message}
         </p>
       ))}
@@ -469,9 +469,9 @@ export default function Compiler({
           style={{
             padding: '10px 14px',
             borderRadius: 8,
-            border: '1px solid #40506b',
-            background: '#172135',
-            color: '#eef2fc',
+            border: '1px solid var(--border-strong)',
+            background: 'var(--panel-alt)',
+            color: 'var(--foreground)',
           }}
         >
           {languages.map((item) => (
@@ -481,7 +481,7 @@ export default function Compiler({
           ))}
         </select>
 
-        <span style={{ color: '#acb7cd', fontSize: 13 }}>
+        <span style={{ color: 'var(--muted)', fontSize: 13 }}>
           {selected.filename}
         </span>
 
@@ -509,7 +509,7 @@ export default function Compiler({
       <div
         style={{
           overflow: 'hidden',
-          border: '1px solid #344362',
+          border: '1px solid var(--border-strong)',
           borderRadius: 12,
         }}
       >
@@ -569,9 +569,9 @@ export default function Compiler({
               resize: 'vertical',
               padding: 12,
               borderRadius: 8,
-              border: '1px solid #40506b',
-              background: '#0d1119',
-              color: '#eef2fc',
+              border: '1px solid var(--border-strong)',
+              background: 'var(--page)',
+              color: 'var(--foreground)',
               fontFamily: 'monospace',
             }}
           />
@@ -587,14 +587,14 @@ export default function Compiler({
           )}
 
           {error && (
-            <p role="alert" style={{ color: '#ffb4b4', lineHeight: 1.7 }}>
+            <p role="alert" style={{ color: 'var(--error)', lineHeight: 1.7 }}>
               {error}
             </p>
           )}
 
           {!running && savedResult && (
             <>
-              <p role="status" style={{ color: '#c5d4ff' }}>
+              <p role="status" style={{ color: 'var(--foreground)' }}>
                 {statusLabels[savedResult.result.status]}
                 {savedResult.result.exit_code !== null &&
                   ` · Exit code ${savedResult.result.exit_code}`}
@@ -605,20 +605,20 @@ export default function Compiler({
               </p>
 
               {resultIsOutdated && (
-                <p style={{ color: '#f2cc8f', fontSize: 13 }}>
+                <p style={{ color: 'var(--warning)', fontSize: 13 }}>
                   Code or input has changed. Run again to update this result.
                 </p>
               )}
 
               <h3 style={{ fontSize: 13 }}>Standard output</h3>
-              <pre style={{ ...outputStyle, color: '#dce6ff' }}>
+              <pre style={{ ...outputStyle, color: 'var(--foreground)' }}>
                 {savedResult.result.stdout || '(No output)'}
               </pre>
 
               {savedResult.result.compiler_output && (
                 <>
                   <h3 style={{ fontSize: 13 }}>Compiler messages</h3>
-                  <pre style={{ ...outputStyle, color: '#f2cc8f' }}>
+                  <pre style={{ ...outputStyle, color: 'var(--warning)' }}>
                     {savedResult.result.compiler_output}
                   </pre>
                 </>
@@ -629,7 +629,7 @@ export default function Compiler({
                   !savedResult.result.compiler_output) && (
                   <>
                     <h3 style={{ fontSize: 13 }}>Error output</h3>
-                    <pre style={{ ...outputStyle, color: '#ffb4b4' }}>
+                    <pre style={{ ...outputStyle, color: 'var(--error)' }}>
                       {savedResult.result.stderr}
                     </pre>
                   </>

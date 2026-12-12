@@ -131,10 +131,10 @@ export default function ProjectSavePanel({
           width: '100%',
           maxWidth: 520,
           padding: 12,
-          border: '1px solid #40506b',
+          border: '1px solid var(--border-strong)',
           borderRadius: 8,
-          background: '#0d1119',
-          color: '#eef2fc',
+          background: 'var(--page)',
+          color: 'var(--foreground)',
         }}
       />
 
@@ -174,13 +174,13 @@ export default function ProjectSavePanel({
       )}
 
       {error && (
-        <p role="alert" style={{ color: '#ffb4b4', lineHeight: 1.8 }}>
+        <p role="alert" style={{ color: 'var(--error)', lineHeight: 1.8 }}>
           {error}
         </p>
       )}
 
       {conflict && (
-        <p style={{ color: '#f2cc8f', lineHeight: 1.8 }}>
+        <p style={{ color: 'var(--warning)', lineHeight: 1.8 }}>
           Your browser draft is preserved. Copy any important edits before
           reopening the latest database version, or use Save as New Project.
         </p>

@@ -16,6 +16,7 @@ A local AI coding workspace that brings a four-language compiler, code generatio
 | Coding Practice | Solve curated questions; run samples or submit against the complete configured test set; receive per-test verdicts and pass percentages. |
 | Project storage | Create, open, and update named projects in SQLite; reject updates from stale project versions. |
 | Export and import | Download saved projects as JSON; preview imports and create separate project copies without executing code. |
+| Settings and themes | Midnight, Forest, and Daylight themes; saved font size, tab width, line wrapping, minimap, line numbers, and editor color preferences. |
 | Persistence and readiness | Restore browser drafts and selected results; check backend, Ollama, model, and Docker availability. |
 
 ## Architecture
@@ -186,7 +187,7 @@ The frontend loads tool screens and Monaco on demand, keeping editor assets out 
 - Practice scores describe the configured tests only. Hidden tests stay out of normal responses but remain readable in local backend source files.
 - Practice currently runs each test in a new container and recompiles compiled languages for each test, which can be slow.
 - Named projects are shared within the local backend; authentication and per-user authorization are not implemented.
-- The Settings page currently provides readiness information, not a complete configuration interface.
+- Settings supports saved appearance and editor preferences. Runtime limits and model selection remain read-only and are configured in backend source.
 - Vite's API proxy is configured for the development server. A production deployment needs its own routing and serving configuration; `npm run build` alone does not deploy the backend.
 
 ## Project files and backups
@@ -209,7 +210,6 @@ Do not commit API keys, `.env` files, virtual environments, dependency folders, 
 
 These are planned, not current capabilities:
 
-- Additional visual themes.
 - General-purpose Personal AI chat with conversation history, file uploads, voice interaction, and explicit permissions.
 - Optional external AI-provider integration, subject to provider capabilities and usage limits.
 - User accounts and project ownership.

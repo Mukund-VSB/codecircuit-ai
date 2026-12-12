@@ -91,6 +91,8 @@ export function usePersistentState<T>(
       }
 
       window.localStorage.setItem(key, serialized)
+      // Report the outcome of synchronizing with browser storage.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setStorageError('')
     } catch {
       setStorageError(

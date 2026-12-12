@@ -143,9 +143,9 @@ function isSavedReview(value: unknown): value is SavedReview | null {
 const findingStyle = {
   marginTop: 16,
   padding: 18,
-  border: '1px solid #344362',
+  border: '1px solid var(--border-strong)',
   borderRadius: 10,
-  background: '#0d1119',
+  background: 'var(--page)',
 }
 
 export default function Reviewer() {
@@ -289,7 +289,7 @@ export default function Reviewer() {
       </p>
 
       {storageErrors.map((message) => (
-        <p key={message} role="alert" style={{ color: '#f2cc8f' }}>
+        <p key={message} role="alert" style={{ color: 'var(--warning)' }}>
           {message}
         </p>
       ))}
@@ -313,9 +313,9 @@ export default function Reviewer() {
           }}
           style={{
             padding: 10,
-            background: '#172135',
-            color: '#eef2fc',
-            border: '1px solid #40506b',
+            background: 'var(--panel-alt)',
+            color: 'var(--foreground)',
+            border: '1px solid var(--border-strong)',
             borderRadius: 8,
           }}
         >
@@ -330,7 +330,7 @@ export default function Reviewer() {
       <div
         style={{
           overflow: 'hidden',
-          border: '1px solid #344362',
+          border: '1px solid var(--border-strong)',
           borderRadius: 12,
         }}
       >
@@ -373,9 +373,9 @@ export default function Reviewer() {
             minHeight: 100,
             margin: '14px 0',
             padding: 14,
-            background: '#0d1119',
-            color: '#eef2fc',
-            border: '1px solid #40506b',
+            background: 'var(--page)',
+            color: 'var(--foreground)',
+            border: '1px solid var(--border-strong)',
             borderRadius: 8,
             resize: 'vertical',
           }}
@@ -398,7 +398,7 @@ export default function Reviewer() {
         )}
 
         {error && (
-          <p role="alert" style={{ color: '#ffb4b4' }}>
+          <p role="alert" style={{ color: 'var(--error)' }}>
             {error}
           </p>
         )}
@@ -413,7 +413,7 @@ export default function Reviewer() {
           </p>
 
           {outdated && (
-            <p role="status" style={{ color: '#f2cc8f' }}>
+            <p role="status" style={{ color: 'var(--warning)' }}>
               Code, language, or intended behavior has changed. These results
               belong to the previous submission.
             </p>
@@ -485,7 +485,7 @@ export default function Reviewer() {
                     ` · Suggested line ${finding.line}`}
                 </p>
                 <p style={{ lineHeight: 1.8 }}>{finding.explanation}</p>
-                <p style={{ color: '#b4c8ff', lineHeight: 1.8 }}>
+                <p style={{ color: 'var(--accent)', lineHeight: 1.8 }}>
                   Suggestion: {finding.suggestion}
                 </p>
               </article>

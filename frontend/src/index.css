@@ -1,7 +1,7 @@
 :root {
   font-family: Inter, "Segoe UI", Arial, sans-serif;
-  color: #e6ecfa;
-  background: #0d1119;
+  color: var(--foreground);
+  background: var(--page);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -38,11 +38,11 @@ a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 3px solid #a8bfff;
+  outline: 3px solid var(--focus);
   outline-offset: 4px;
 }
 
 ::selection {
-  background: #3554a0;
-  color: #fff;
+  background: var(--selection);
+  color: #ffffff;
 }

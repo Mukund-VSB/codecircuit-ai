@@ -216,9 +216,9 @@ function labelVerdict(verdict: Verdict) {
 const selectStyle = {
   padding: 10,
   borderRadius: 8,
-  border: '1px solid #40506b',
-  background: '#172135',
-  color: '#eef2fc',
+  border: '1px solid var(--border-strong)',
+  background: 'var(--panel-alt)',
+  color: 'var(--foreground)',
 }
 
 export default function Practice() {
@@ -488,7 +488,7 @@ export default function Practice() {
       </p>
 
       {storageErrors.map((message) => (
-        <p key={message} role="alert" style={{ color: '#f2cc8f' }}>
+        <p key={message} role="alert" style={{ color: 'var(--warning)' }}>
           {message}
         </p>
       ))}
@@ -539,7 +539,7 @@ export default function Practice() {
           <p
             key={index}
             role="alert"
-            style={{ color: '#ffb4b4', lineHeight: 1.8 }}
+            style={{ color: 'var(--error)', lineHeight: 1.8 }}
           >
             {message}
           </p>
@@ -643,7 +643,7 @@ export default function Practice() {
           <div
             style={{
               overflow: 'hidden',
-              border: '1px solid #344362',
+              border: '1px solid var(--border-strong)',
               borderRadius: 12,
             }}
           >
@@ -701,7 +701,7 @@ export default function Practice() {
               </p>
 
               {currentResult.code !== code && (
-                <p style={{ color: '#f2cc8f' }}>
+                <p style={{ color: 'var(--warning)' }}>
                   Your code has changed. Run again to update the result.
                 </p>
               )}

@@ -31,9 +31,9 @@ const statusLabels = {
 }
 
 const statusColors = {
-  ready: '#a5e6bf',
-  unavailable: '#ffb4b4',
-  missing: '#f2cc8f',
+  ready: 'var(--success)',
+  unavailable: 'var(--error)',
+  missing: 'var(--warning)',
 }
 
 export default function ServiceReadiness() {
@@ -104,6 +104,8 @@ export default function ServiceReadiness() {
   }
 
   useEffect(() => {
+    // Begin the external API subscription and expose its pending state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh()
 
     return () => {
@@ -151,13 +153,13 @@ export default function ServiceReadiness() {
       )}
 
       {error && (
-        <p role="alert" style={{ color: '#ffb4b4', lineHeight: 1.7 }}>
+        <p role="alert" style={{ color: 'var(--error)', lineHeight: 1.7 }}>
           {error}
         </p>
       )}
 
       {checks.map((check) => (
-        <div key={check.id} style={{ borderTop: '1px solid #272f40' }}>
+        <div key={check.id} style={{ borderTop: '1px solid var(--border)' }}>
           <div className="status-row" style={{ borderTop: 0 }}>
             <span>{check.label}</span>
 

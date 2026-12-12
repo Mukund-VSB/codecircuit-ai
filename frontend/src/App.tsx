@@ -11,6 +11,7 @@ const Compiler = lazy(() => import('./Compiler'))
 const AIWriter = lazy(() => import('./AIWriter'))
 const Reviewer = lazy(() => import('./Reviewer'))
 const Practice = lazy(() => import('./Practice'))
+const Settings = lazy(() => import('./Settings'))
 
 type Page =
   | 'Home'
@@ -285,7 +286,7 @@ function App() {
             )}
 
             {projectError && (
-              <p role="alert" style={{ color: '#ffb4b4', lineHeight: 1.8 }}>
+              <p role="alert" style={{ color: 'var(--error)', lineHeight: 1.8 }}>
                 {projectError}
               </p>
             )}
@@ -347,26 +348,9 @@ function App() {
         )}
 
         {page === 'Settings' && (
-          <section className="placeholder-page">
-            <span className="eyebrow">CODECIRCUIT.AI</span>
-            <h1>Settings</h1>
-
-            <p>
-              Model selection and execution settings will be
-              configured here.
-            </p>
-
-            <ServiceReadiness />
-
-            <button
-              className="secondary-button"
-              type="button"
-              style={{ marginTop: 24 }}
-              onClick={() => navigate('Home')}
-            >
-              ← Back to home
-            </button>
-          </section>
+          <Suspense fallback={<p role="status" className="panel-description">Loading settings…</p>}>
+            <Settings />
+          </Suspense>
         )}
 
         <footer className="page-footer">

@@ -209,7 +209,7 @@ export default function AIWriter({
       </p>
 
       {storageErrors.map((message) => (
-        <p key={message} role="alert" style={{ color: '#f2cc8f' }}>
+        <p key={message} role="alert" style={{ color: 'var(--warning)' }}>
           {message}
         </p>
       ))}
@@ -238,9 +238,9 @@ export default function AIWriter({
             style={{
               padding: '10px 14px',
               borderRadius: 8,
-              border: '1px solid #40506b',
-              background: '#172135',
-              color: '#eef2fc',
+              border: '1px solid var(--border-strong)',
+              background: 'var(--panel-alt)',
+              color: 'var(--foreground)',
             }}
           >
             {languages.map((item) => (
@@ -274,9 +274,9 @@ export default function AIWriter({
             resize: 'vertical',
             padding: 14,
             borderRadius: 8,
-            border: '1px solid #40506b',
-            background: '#0d1119',
-            color: '#eef2fc',
+            border: '1px solid var(--border-strong)',
+            background: 'var(--page)',
+            color: 'var(--foreground)',
             lineHeight: 1.7,
           }}
         />
@@ -309,7 +309,7 @@ export default function AIWriter({
         )}
 
         {error && (
-          <p role="alert" style={{ color: '#ffb4b4', lineHeight: 1.7 }}>
+          <p role="alert" style={{ color: 'var(--error)', lineHeight: 1.7 }}>
             {error}
           </p>
         )}
@@ -373,7 +373,7 @@ export default function AIWriter({
           </p>
 
           {resultIsOutdated && (
-            <p style={{ color: '#f2cc8f', fontSize: 13 }}>
+            <p style={{ color: 'var(--warning)', fontSize: 13 }}>
               The prompt or language has changed. This is the previous
               result. Open in Compiler transfers the code shown below.
             </p>
@@ -390,10 +390,10 @@ export default function AIWriter({
             aria-label="Generated source code"
             style={{
               padding: 18,
-              border: '1px solid #344362',
+              border: '1px solid var(--border-strong)',
               borderRadius: 8,
-              background: '#0d1119',
-              color: '#dce6ff',
+              background: 'var(--page)',
+              color: 'var(--foreground)',
               whiteSpace: 'pre-wrap',
               overflowWrap: 'anywhere',
               maxHeight: 500,
@@ -408,7 +408,7 @@ export default function AIWriter({
 
           <p
             style={{
-              color: '#acb7cd',
+              color: 'var(--muted)',
               lineHeight: 1.8,
               whiteSpace: 'pre-wrap',
             }}

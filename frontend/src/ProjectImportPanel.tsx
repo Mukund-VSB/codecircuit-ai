@@ -16,10 +16,10 @@ const languageLabels = {
 
 const previewStyle = {
   padding: 14,
-  border: '1px solid #344362',
+  border: '1px solid var(--border-strong)',
   borderRadius: 8,
-  background: '#0d1119',
-  color: '#dce6ff',
+  background: 'var(--page)',
+  color: 'var(--foreground)',
   whiteSpace: 'pre-wrap',
   overflowWrap: 'anywhere',
   maxHeight: 240,
@@ -152,7 +152,7 @@ export default function ProjectImportPanel({
           maxWidth: '100%',
           marginTop: 12,
           marginBottom: 16,
-          color: '#dce6ff',
+          color: 'var(--foreground)',
         }}
       />
 
@@ -163,7 +163,7 @@ export default function ProjectImportPanel({
       )}
 
       {error && (
-        <p role="alert" style={{ color: '#ffb4b4', lineHeight: 1.8 }}>
+        <p role="alert" style={{ color: 'var(--error)', lineHeight: 1.8 }}>
           {error}
         </p>
       )}
