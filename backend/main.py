@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from backend.ai_service import GeneratedCode, generate_code
+from backend.chat_service import ChatRequest, ChatReply, chat_reply
 from backend.practice_models import (
     PracticeQuestion,
     PracticeResult,
@@ -360,3 +361,17 @@ def projects_update(project_id: UUID, request: ProjectUpdate):
         )
 
     return project
+
+@app.post("/api/chat", response_model=ChatReply)
+async def personal_chat(request: ChatRequest):
+    if ai_lock.locked():
+        raise HTTPException(status_code=409, detail="The AI is busy. Try again shortly.")
+    async with ai_lock:
+        try:
+            return await chat_reply(request)
+        except RuntimeError as error:
+            logger.exception("Personal AI request failed")
+            raise HTTPException(status_code=503, detail=str(error)) from error
+        except Exception as error:
+            logger.exception("Unexpected Personal AI failure")
+            raise HTTPException(status_code=500, detail="Chat failed unexpectedly. Check the backend terminal.") from error

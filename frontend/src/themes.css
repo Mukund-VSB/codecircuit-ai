@@ -56,3 +56,13 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   .theme-grid, .settings-fields { grid-template-columns: 1fr; }
   .runtime-list > div { grid-template-columns: 1fr; gap: 6px; }
 }
+
+.chat-actions { display: flex; gap: 12px; flex-wrap: wrap; margin: 24px 0; }
+.chat-message { margin: 16px 0; padding: 24px; }
+.chat-message h2 { font-size: 15px; color: var(--muted); }
+.chat-user { border-left: 4px solid var(--accent); }
+.chat-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+.chat-composer { padding: 24px; margin: 24px 0; }
+.chat-composer label { display: block; margin-bottom: 12px; font-weight: 600; }
+.chat-composer textarea { width: 100%; resize: vertical; padding: 14px; border: 1px solid var(--border-strong); border-radius: 10px; color: var(--foreground); background: var(--page); }
+.chat-composer button { margin: 0 12px 12px 0; }

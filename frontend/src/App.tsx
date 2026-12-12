@@ -11,6 +11,7 @@ const Compiler = lazy(() => import('./Compiler'))
 const AIWriter = lazy(() => import('./AIWriter'))
 const Reviewer = lazy(() => import('./Reviewer'))
 const Practice = lazy(() => import('./Practice'))
+const PersonalAI = lazy(() => import('./PersonalAI'))
 const Settings = lazy(() => import('./Settings'))
 
 type Page =
@@ -19,6 +20,7 @@ type Page =
   | 'AI Writer'
   | 'Reviewer'
   | 'Practice'
+  | 'Personal AI'
   | 'Settings'
 
 const tools: {
@@ -51,6 +53,7 @@ const tools: {
     description: 'Solve coding questions and learn from test results.',
     label: 'Explore practice',
   },
+  { page: 'Personal AI', icon: 'AI', description: 'Talk through ideas, study, plan, and write with local AI.', label: 'Start chatting' },
 ]
 
 const pages: Page[] = [
@@ -59,6 +62,7 @@ const pages: Page[] = [
   'AI Writer',
   'Reviewer',
   'Practice',
+  'Personal AI',
   'Settings',
 ]
 
@@ -68,6 +72,7 @@ function App() {
   const [writerOpened, setWriterOpened] = useState(false)
   const [reviewerOpened, setReviewerOpened] = useState(false)
   const [practiceOpened, setPracticeOpened] = useState(false)
+  const [chatOpened, setChatOpened] = useState(false)
   const [transfer, setTransfer] = useState<CompilerTransfer | null>(null)
   const [loadingProject, setLoadingProject] = useState(false)
   const [projectError, setProjectError] = useState('')
@@ -83,6 +88,7 @@ function App() {
     if (nextPage === 'AI Writer') setWriterOpened(true)
     if (nextPage === 'Reviewer') setReviewerOpened(true)
     if (nextPage === 'Practice') setPracticeOpened(true)
+    if (nextPage === 'Personal AI') setChatOpened(true)
 
     setPage(nextPage)
   }
@@ -247,7 +253,7 @@ function App() {
                   <h2 id="tools-heading">Your toolkit</h2>
                   <p>Choose where you want to begin.</p>
                 </div>
-                <span className="muted-label">04 TOOLS</span>
+                <span className="muted-label">{String(tools.length).padStart(2, '0')} TOOLS</span>
               </div>
 
               <div className="tool-grid">
@@ -343,6 +349,14 @@ function App() {
           <div hidden={page !== 'Practice'}>
             <Suspense fallback={<p role="status" className="panel-description">Loading tool…</p>}>
             <Practice />
+            </Suspense>
+          </div>
+        )}
+
+        {chatOpened && (
+          <div hidden={page !== 'Personal AI'}>
+            <Suspense fallback={<p role="status">Loading Personal AI...</p>}>
+              <PersonalAI />
             </Suspense>
           </div>
         )}
