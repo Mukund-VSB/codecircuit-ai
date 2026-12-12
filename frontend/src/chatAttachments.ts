@@ -6,7 +6,7 @@ export const attachmentCharacterLimit = 2500
 export function decodeAttachment(name: string, bytes: Uint8Array): ChatAttachment {
   const extension = name.includes('.') ? name.slice(name.lastIndexOf('.')).toLowerCase() : ''
   if (!attachmentAccept.split(',').includes(extension)) {
-    throw new Error('Choose a supported text or source-code file. PDF, Office documents, images, and archives are not supported yet.')
+    throw new Error('Choose a supported text or source-code file. Use the PDF extraction option for PDFs. Office documents, images, and archives are not supported yet.')
   }
   if (bytes.byteLength > attachmentByteLimit) throw new Error('File exceeds the 16 KB limit.')
   let text: string

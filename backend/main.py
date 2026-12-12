@@ -4,11 +4,12 @@ from threading import Lock
 from typing import Literal
 from uuid import UUID
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from backend.ai_service import GeneratedCode, generate_code
 from backend.chat_service import ChatRequest, ChatReply, chat_reply
+from backend.document_service import PdfText, extract_pdf
 from backend.practice_models import (
     PracticeQuestion,
     PracticeResult,
@@ -42,6 +43,7 @@ logger = logging.getLogger("uvicorn.error")
 
 execution_lock = Lock()
 ai_lock = asyncio.Lock()
+pdf_lock = asyncio.Lock()
 
 app = FastAPI(
     title="CodeCircuit.AI API",
@@ -375,3 +377,23 @@ async def personal_chat(request: ChatRequest):
         except Exception as error:
             logger.exception("Unexpected Personal AI failure")
             raise HTTPException(status_code=500, detail="Chat failed unexpectedly. Check the backend terminal.") from error
+
+
+@app.post("/api/documents/pdf", response_model=PdfText)
+async def extract_document(request: Request):
+    if request.headers.get("content-type", "").split(";")[0].lower() != "application/pdf":
+        raise HTTPException(status_code=415, detail="Send a PDF document.")
+    if pdf_lock.locked():
+        raise HTTPException(status_code=409, detail="Another PDF is being processed. Try again shortly.")
+    async with pdf_lock:
+        data = bytearray()
+        async for chunk in request.stream():
+            data.extend(chunk)
+            if len(data) > 1024 * 1024:
+                raise HTTPException(status_code=413, detail="PDF exceeds the 1 MB limit.")
+        try:
+            return await asyncio.to_thread(extract_pdf, bytes(data))
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        except RuntimeError as error:
+            raise HTTPException(status_code=503, detail=str(error)) from error

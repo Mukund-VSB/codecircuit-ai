@@ -51,9 +51,16 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
   const [allowAttachment, setAllowAttachment] = useState(false)
   const fileReadVersion = useRef(0)
   const fileInput = useRef<HTMLInputElement | null>(null)
+  const [pendingPdf, setPendingPdf] = useState<File | null>(null)
+  const [pdfNotice, setPdfNotice] = useState('')
+  const extractionRequest = useRef<AbortController | null>(null)
 
   function removeAttachment() {
+    extractionRequest.current?.abort()
+    extractionRequest.current = null
     fileReadVersion.current += 1
+    setPendingPdf(null)
+    setPdfNotice('')
     setAttachment(null)
     setAllowAttachment(false)
     setReadingFile(false)
@@ -64,6 +71,11 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
   async function selectFile(file: File | undefined) {
     removeAttachment()
     if (!file) return
+    if (file.name.toLowerCase().endsWith('.pdf')) {
+      if (file.size > 1024 * 1024) { setFileError('PDF exceeds the 1 MB limit.'); return }
+      setPendingPdf(file)
+      return
+    }
     const version = fileReadVersion.current
     setReadingFile(true)
     try {
@@ -78,9 +90,44 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
     }
   }
 
+  async function extractSelectedPdf() {
+    if (!pendingPdf || extractionRequest.current) return
+    const file = pendingPdf
+    const version = fileReadVersion.current
+    const controller = new AbortController()
+    extractionRequest.current = controller
+    setReadingFile(true)
+    setFileError('')
+    const timeout = window.setTimeout(() => controller.abort(), 15000)
+    try {
+      const response = await fetch('/api/documents/pdf', {
+        method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file, signal: controller.signal,
+      })
+      const result: unknown = await response.json()
+      if (!response.ok) {
+        throw new Error(result && typeof result === 'object' && 'detail' in result && typeof result.detail === 'string' ? result.detail : 'PDF extraction failed.')
+      }
+      if (!result || typeof result !== 'object' || !('text' in result) || typeof result.text !== 'string' ||
+          !('pages' in result) || typeof result.pages !== 'number' || !('pages_without_text' in result) || typeof result.pages_without_text !== 'number') {
+        throw new Error('The backend returned an invalid PDF preview.')
+      }
+      const preview = decodeAttachment('extracted.txt', new TextEncoder().encode(result.text))
+      if (version !== fileReadVersion.current) return
+      setAttachment({ name: file.name.replace(/[<>]/g, '_').slice(0, 128), text: preview.text })
+      setAllowAttachment(false)
+      setPendingPdf(null)
+      setPdfNotice(`Extracted ${result.pages} page(s). ${result.pages_without_text} page(s) had no readable text. Images, diagrams, and formatting are not analyzed; verify the preview.`)
+    } catch (caught: unknown) {
+      if (version === fileReadVersion.current) setFileError(controller.signal.aborted ? 'PDF extraction stopped or timed out. You can retry.' : caught instanceof Error ? caught.message : 'Could not extract the PDF.')
+    } finally {
+      window.clearTimeout(timeout)
+      if (version === fileReadVersion.current) { setReadingFile(false); extractionRequest.current = null }
+    }
+  }
+
   async function send() {
     const question = draft.trim()
-    if (!question || active.current || messages.length >= 100 || listening || readingFile || (attachment && !allowAttachment)) return
+    if (!question || active.current || messages.length >= 100 || listening || pendingPdf || readingFile || (attachment && !allowAttachment)) return
     const prompt = attachmentPrompt(question, attachment)
     const controller = new AbortController()
     active.current = controller
@@ -131,7 +178,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
     <span className="eyebrow">YOUR LOCAL ASSISTANT</span>
     <h1>Personal AI</h1>
     <p className="panel-description">Ask about studying, writing, planning, or code. Uses your installed qwen2.5-coder:7b model; general answers may be less capable than a dedicated chat model.</p>
-    <p className="panel-description">Messages stay in this browser and are sent to your local backend and Ollama. Only text files you select and approve are included when you send. Voice dictation requires separate permission below. Web browsing is not connected.</p>
+    <p className="panel-description">Messages stay in this browser and are sent to your local backend and Ollama. Only attachment text you preview and approve is included when you send. Voice dictation requires separate permission below. Web browsing is not connected.</p>
     {(historyError || draftError) && <p role="alert">{historyError || draftError}</p>}
     <div className="chat-actions">
       <button className="secondary-button" disabled={busy || messages.length === 0} onClick={exportChat}>Export conversation</button>
@@ -156,11 +203,18 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
       <textarea id="chat-prompt" maxLength={3000} value={draft} disabled={busy}
         onChange={(event) => setDraft(event.target.value)} placeholder="Ask Personal AI…" rows={5} />
       <div className="chat-attachment">
-        <label htmlFor="chat-file">Attach a text file (optional)</label>
-        <input ref={fileInput} id="chat-file" type="file" accept={attachmentAccept} disabled={busy}
+        <label htmlFor="chat-file">Attach a text file or PDF (optional)</label>
+        <input ref={fileInput} id="chat-file" type="file" accept={`${attachmentAccept},.pdf`} disabled={busy}
           onChange={(event) => { void selectFile(event.target.files?.[0]) }} />
-        <p className="panel-description">One UTF-8 text or source file, up to 16 KB and 2,500 characters. PDFs, images, and Office documents are not supported. Selection reads the file in this browser; it is sent only with your message after approval.</p>
+        <p className="panel-description">One text/source file up to 16 KB, or a PDF up to 1 MB and 20 pages. Extracted text must fit 2,500 characters. Text files are read in your browser. PDFs are sent to the local backend only when you click Extract PDF text. Neither is sent to Ollama until you approve and send your message. Office documents and OCR are not supported.</p>
+        {pendingPdf && <section aria-label="PDF extraction permission">
+          <h3>{pendingPdf.name}</h3>
+          <p>The next action sends this PDF to your local backend to extract text. The application does not save the original PDF. Review the extracted text before approving it for chat.</p>
+          <button type="button" className="secondary-button" disabled={busy || readingFile} onClick={() => { void extractSelectedPdf() }}>Extract PDF text locally</button>
+          <button type="button" className="secondary-button" disabled={busy} onClick={removeAttachment}>Cancel PDF</button>
+        </section>}
         {readingFile && <p role="status">Reading selected file...</p>}
+        {pdfNotice && <p role="status">{pdfNotice}</p>}
         {fileError && <p role="alert" className="settings-warning">{fileError}</p>}
         {attachment && <section aria-label="Attachment preview">
           <h3>{attachment.name} ({attachment.text.length} characters)</h3>
@@ -171,7 +225,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
         </section>}
       </div>
       <p className="panel-description">{draft.length}/3000 characters · {messages.length / 2}/50 exchanges saved</p>
-      <button className="primary-button" type="submit" disabled={busy || listening || readingFile || !draft.trim() || messages.length >= 100 || Boolean(attachment && !allowAttachment)}>{busy ? 'Thinking…' : 'Send message'}</button>
+      <button className="primary-button" type="submit" disabled={busy || listening || Boolean(pendingPdf) || readingFile || !draft.trim() || messages.length >= 100 || Boolean(attachment && !allowAttachment)}>{busy ? 'Thinking…' : 'Send message'}</button>
       {busy && <button className="secondary-button" type="button" onClick={() => active.current?.abort()}>Stop waiting</button>}
       {messages.length >= 100 && <p>Conversation full. Export it and start a new conversation.</p>}
       {busy && <p role="status">Waiting for your local model…</p>}
