@@ -1,0 +1,215 @@
+# CodeCircuit.AI
+
+**Write. Run. Review. Improve.**
+
+A local AI coding workspace that brings a four-language compiler, code generation, source review, and coding practice into one application. Built with React, TypeScript, FastAPI, Docker, SQLite, and Ollama.
+
+> Work in progress. The current application runs locally for personal use. It does not yet provide user accounts or public multi-user hosting.
+
+## Features
+
+| Tool | Current capabilities |
+| --- | --- |
+| Compiler | Edit and execute single-file Python, C, C++, and Java programs; supply standard input; inspect output, compiler messages, and execution errors. |
+| AI Writer | Generate code and explanations using a local model; transfer generated code to the compiler after confirmation. |
+| Reviewer | Explain program flow and suggest improvements; display Ruff findings separately from AI suggestions. Ruff checks currently support Python only. |
+| Coding Practice | Solve curated questions; run samples or submit against the complete configured test set; receive per-test verdicts and pass percentages. |
+| Project storage | Create, open, and update named projects in SQLite; reject updates from stale project versions. |
+| Export and import | Download saved projects as JSON; preview imports and create separate project copies without executing code. |
+| Persistence and readiness | Restore browser drafts and selected results; check backend, Ollama, model, and Docker availability. |
+
+## Architecture
+
+```text
+React + TypeScript + Monaco Editor
+               |
+        Vite /api proxy
+               |
+          FastAPI backend
+          /     |      \
+     Ollama   SQLite   Docker runners
+       |                 |
+ Local coding model   Python / GCC / G++ / Java
+```
+
+Submitted programs run in temporary Docker containers. The backend coordinates execution, local AI requests, static analysis, practice evaluation, and project storage.
+
+## Requirements
+
+The documented setup targets **Windows 11 with Command Prompt**, Python 3.13, and Node.js 24.
+
+Install:
+
+- Git
+- Python 3.13 with pip
+- Node.js 24 with npm
+- Docker Desktop configured for Linux containers through WSL 2
+- Ollama
+
+Local model speed depends on available RAM and GPU memory. The development machine used 24 GB RAM and an NVIDIA RTX 4050 Laptop GPU with 6 GB dedicated memory; the model used both CPU and GPU memory.
+
+Internet access is needed for the initial dependency, image, and model downloads. Core execution and AI features run locally once their required assets are installed. No paid AI API is required for this configuration; existing hardware, storage, electricity, and internet are still needed.
+
+## Installation
+
+### 1. Clone the repository
+
+```bat
+git clone https://github.com/Mukund-VSB/codecircuit-ai.git
+cd codecircuit-ai
+```
+
+Run the following setup commands from this repository root unless instructed otherwise.
+
+### 2. Install backend dependencies
+
+```bat
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+The dependency file was captured on Windows and includes Windows-specific packages. Other operating systems may require dependency adjustments.
+
+### 3. Prepare the local AI model
+
+Start Ollama, then download the configured model:
+
+```bat
+ollama pull qwen2.5-coder:7b
+```
+
+The backend expects Ollama at `http://127.0.0.1:11434`. Model configuration currently lives in `backend/ai_service.py`.
+
+For local-only operation, add the user environment variable `OLLAMA_NO_CLOUD` with value `1`, then restart Ollama. Optionally set `OLLAMA_MODELS` to a storage folder of your choice before downloading models.
+
+### 4. Prepare execution images
+
+Start Docker Desktop and wait until its engine is running. From the repository root:
+
+```bat
+docker pull python:3.13-slim
+docker build -f runner/Dockerfile.native -t localcodeai-native:1 .
+docker build -f runner/Dockerfile.java -t localcodeai-java:1 .
+```
+
+The `localcodeai-*` image names are retained internal identifiers required by the current runners.
+
+### 5. Install frontend dependencies
+
+```bat
+cd frontend
+npm ci
+cd ..
+```
+
+## Run the application
+
+Keep Docker Desktop and Ollama running.
+
+**Terminal 1 - backend**, from the repository root:
+
+```bat
+.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+**Terminal 2 - frontend**, from the repository root:
+
+```bat
+cd frontend
+npm run dev
+```
+
+Open **http://127.0.0.1:5173**.
+
+- API documentation: http://127.0.0.1:8000/docs
+- Backend health: http://127.0.0.1:8000/api/health
+- Service readiness: http://127.0.0.1:8000/api/readiness
+
+Use the same browser and address consistently to access browser-saved drafts. `localhost` and `127.0.0.1` have separate browser storage.
+
+Stop each server with **Ctrl+C** in its terminal.
+
+## Example workflow
+
+1. In AI Writer, select Python and ask: `Read two integers on separate lines and print their sum.`
+2. Generate code and choose **Open in Compiler**.
+3. Confirm replacing the target draft.
+4. Enter `7` and `5` on separate lines in Standard input.
+5. Run the program and verify the output is `12`.
+6. Give the project a name and choose **Save as New Project**.
+7. Reopen it from Home, update it, or export a JSON copy.
+
+Code generation, review, importing, and saving do not automatically execute submitted code.
+
+## Validation
+
+Build the frontend:
+
+```bat
+cd frontend
+npm run build
+```
+
+The current build may report a chunk-size warning because Monaco remains a substantial dependency. This warning does not indicate a failed build.
+
+Manual checks performed during development include:
+
+- Successful execution for all four languages.
+- Python and Java standard-input handling.
+- C compiler-error reporting and Python infinite-loop timeout.
+- AI generation, compiler transfer, and transfer cancellation.
+- Python Ruff findings and AI review presentation.
+- Correct and incorrect practice submissions with expected scores.
+- Browser persistence across page refreshes.
+- Project creation, loading, updates, and stale-version rejection.
+- Project export and import with a new project identity.
+
+These are manual validation results, not a comprehensive automated test suite.
+
+## Execution constraints and limitations
+
+- Single-file programs only; standard input must be supplied before running.
+- Java programs must use `public class Main` without a package declaration.
+- Runtime limit: 5 seconds. Native and Java compilation limit: 15 seconds, with separate overall container deadlines.
+- Container memory: 256 MB for Python and 512 MB for C/C++ and Java. Java additionally has JVM heap limits.
+- Runners disable container networking, use non-root users and read-only root filesystems, drop Linux capabilities, and restrict CPU, process counts, and output files.
+- Container isolation is not a complete security boundary. The current runners and shared supervisor environment require further hardening before accepting hostile public submissions.
+- AI findings, severity estimates, generated code, and line references can be inaccurate. Review does not prove correctness.
+- Practice scores describe the configured tests only. Hidden tests stay out of normal responses but remain readable in local backend source files.
+- Practice currently runs each test in a new container and recompiles compiled languages for each test, which can be slow.
+- Named projects are shared within the local backend; authentication and per-user authorization are not implemented.
+- The Settings page currently provides readiness information, not a complete configuration interface.
+- Vite's API proxy is configured for the development server. A production deployment needs its own routing and serving configuration; `npm run build` alone does not deploy the backend.
+
+## Project files and backups
+
+```text
+backend/       API, local AI, analysis, practice, and project services
+frontend/      React interface and browser persistence
+runner/        Docker orchestration, supervisors, and image definitions
+docs/          Requirements, interface plan, and architecture notes
+requirements.txt
+```
+
+Named projects live in `runtime/projects.sqlite3`, which is created automatically and excluded from Git. Browser drafts and generated results live in browser storage and are not uploaded to GitHub.
+
+Use project JSON exports to back up individual saved projects. Export includes the latest database version, not unsaved browser edits. Clearing browser data removes browser drafts; deleting the database removes named projects. A Git push does not back up either store.
+
+Do not commit API keys, `.env` files, virtual environments, dependency folders, or private project databases.
+
+## Planned extensions
+
+These are planned, not current capabilities:
+
+- Additional visual themes.
+- General-purpose Personal AI chat with conversation history, file uploads, voice interaction, and explicit permissions.
+- Optional external AI-provider integration, subject to provider capabilities and usage limits.
+- User accounts and project ownership.
+- Admin-created practice tests and user attempts.
+- Evaluation of public hosting options and stronger execution isolation. Free unlimited hosting or AI usage is not guaranteed.
+
+The project is maintained as **one integrated repository**.
+
+## Author
+
+[Mukund-VSB](https://github.com/Mukund-VSB)
