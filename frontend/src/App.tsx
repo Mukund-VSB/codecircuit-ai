@@ -12,6 +12,7 @@ const AIWriter = lazy(() => import('./AIWriter'))
 const Reviewer = lazy(() => import('./Reviewer'))
 const Practice = lazy(() => import('./Practice'))
 const PersonalAI = lazy(() => import('./PersonalAI'))
+const QuestionBuilder = lazy(() => import('./QuestionBuilder'))
 const Settings = lazy(() => import('./Settings'))
 
 type Page =
@@ -21,6 +22,7 @@ type Page =
   | 'Reviewer'
   | 'Practice'
   | 'Personal AI'
+  | 'Question Builder'
   | 'Settings'
 
 const tools: {
@@ -63,6 +65,7 @@ const pages: Page[] = [
   'Reviewer',
   'Practice',
   'Personal AI',
+  'Question Builder',
   'Settings',
 ]
 
@@ -73,6 +76,8 @@ function App() {
   const [reviewerOpened, setReviewerOpened] = useState(false)
   const [practiceOpened, setPracticeOpened] = useState(false)
   const [chatOpened, setChatOpened] = useState(false)
+  const [builderOpened, setBuilderOpened] = useState(false)
+  const [questionLibraryVersion, setQuestionLibraryVersion] = useState(0)
   const [transfer, setTransfer] = useState<CompilerTransfer | null>(null)
   const [loadingProject, setLoadingProject] = useState(false)
   const [projectError, setProjectError] = useState('')
@@ -89,6 +94,7 @@ function App() {
     if (nextPage === 'Reviewer') setReviewerOpened(true)
     if (nextPage === 'Practice') setPracticeOpened(true)
     if (nextPage === 'Personal AI') setChatOpened(true)
+    if (nextPage === 'Question Builder') setBuilderOpened(true)
 
     setPage(nextPage)
   }
@@ -348,7 +354,7 @@ function App() {
         {practiceOpened && (
           <div hidden={page !== 'Practice'}>
             <Suspense fallback={<p role="status" className="panel-description">Loading tool…</p>}>
-            <Practice />
+            <Practice libraryVersion={questionLibraryVersion} />
             </Suspense>
           </div>
         )}
@@ -361,6 +367,11 @@ function App() {
           </div>
         )}
 
+        {builderOpened && <div hidden={page !== 'Question Builder'}>
+          <Suspense fallback={<p role="status">Loading question builder...</p>}>
+            <QuestionBuilder onPublished={() => setQuestionLibraryVersion((value) => value + 1)} />
+          </Suspense>
+        </div>}
         {page === 'Settings' && (
           <Suspense fallback={<p role="status" className="panel-description">Loading settings…</p>}>
             <Settings />

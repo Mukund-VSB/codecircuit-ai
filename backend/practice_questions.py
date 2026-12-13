@@ -134,6 +134,7 @@ TEST_CASES = {
 
 
 def list_questions() -> list[QuestionSummary]:
+    from backend.question_builder import list_authored
     return [
         QuestionSummary(
             id=question.id,
@@ -142,15 +143,26 @@ def list_questions() -> list[QuestionSummary]:
             topic=question.topic,
         )
         for question in QUESTIONS.values()
-    ]
+    ] + list_authored()
 
 
 def get_question(question_id: str) -> PracticeQuestion | None:
-    return QUESTIONS.get(question_id)
+    if question_id in QUESTIONS:
+        return QUESTIONS[question_id]
+    from backend.question_builder import get_authored, public_question
+    value = get_authored(question_id)
+    return public_question(question_id, value) if value else None
 
 
 def get_tests(question_id: str, samples_only: bool) -> list[TestCase]:
-    tests = TEST_CASES.get(question_id, [])
+    tests = TEST_CASES.get(question_id)
+    if tests is None:
+        from backend.question_builder import get_authored
+        value = get_authored(question_id)
+        tests = [] if value is None else [
+            *[TestCase(test.stdin, test.expected_output, sample=True) for test in value.samples],
+            *[TestCase(test.stdin, test.expected_output) for test in value.hidden_tests],
+        ]
 
     if samples_only:
         return [test for test in tests if test.sample]

@@ -221,7 +221,7 @@ const selectStyle = {
   color: 'var(--foreground)',
 }
 
-export default function Practice() {
+export default function Practice({ libraryVersion = 0 }: { libraryVersion?: number }) {
   const [questions, setQuestions] = useState<QuestionSummary[]>([])
   const [question, setQuestion] = useState<Question | null>(null)
 
@@ -334,7 +334,7 @@ export default function Practice() {
       window.clearTimeout(timeout)
       controller.abort()
     }
-  }, [reload, setQuestionId])
+  }, [reload, setQuestionId, libraryVersion])
 
   useEffect(() => {
     if (!questionId || !questions.some((item) => item.id === questionId)) {

@@ -18,6 +18,7 @@ from backend.practice_models import (
     QuestionSummary,
 )
 from backend.practice_questions import get_question, list_questions
+from backend.question_builder import QuestionCreate, QuestionConflictError, create_question
 from backend.practice_service import evaluate_submission
 from backend.project_models import (
     ProjectCreate,
@@ -432,3 +433,15 @@ async def run_and_review(request: ReviewRequest):
         finally:
             execution_lock.release()
         return await review_code(request, execution=execution, execution_error=execution_error, run_requested=True)
+
+
+@app.post("/api/practice/questions", response_model=PracticeQuestion, status_code=201)
+def publish_local_question(request: QuestionCreate):
+    try:
+        return create_question(request)
+    except QuestionConflictError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error

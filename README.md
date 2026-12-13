@@ -308,3 +308,13 @@ Full reviewed source and recorded standard input are excluded unless the inclusi
 cd frontend
 node --experimental-strip-types --test tests/reviewReport.test.mjs
 ```
+
+## Local practice-question builder
+
+Open Question Builder to author a problem, constraints, supported languages, 1-3 sample tests, and 1-7 hidden tests. Preview the question and publish it to the local Practice library. New questions appear alongside built-ins; Practice refreshes its list after publication. Publishing never runs solution code or verifies the expected answers. Authors must check test accuracy themselves.
+
+Authoring drafts, including hidden tests, stay in browser storage. Published questions and tests live in `runtime/practice.sqlite3`, excluded from Git. Solver question responses include samples only; grading outcomes do not return hidden inputs or expected answers. Hidden tests remain accessible to anyone with local database access.
+
+This is **local authoring, not an authenticated admin console**. Anyone able to reach this local backend can publish; keep it bound to loopback. Admin authorization, question editing/versioning, and public hosting are later work. Published questions are immutable in this version. Limits: 100 custom questions, 10 tests per question, and 50,000 serialized characters per question. Repeating the same publish request is idempotent; changed contents under the same request ID are rejected rather than overwritten.
+
+Back up `runtime/practice.sqlite3` separately from GitHub. A Git push does not contain authored questions or browser drafts.

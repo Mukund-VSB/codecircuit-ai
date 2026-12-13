@@ -97,3 +97,12 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 
 .review-export button { margin: 16px 12px 0 0; }
 .review-export .attachment-consent { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; }
+
+.question-builder { padding: 32px 0; }
+.builder-fields { border: 0; padding: 0; min-width: 0; }
+.builder-fields > .panel, .builder-preview { padding: 22px; margin: 20px 0; }
+.builder-fields label:not(.builder-language) { display: block; font-weight: 600; margin: 14px 0; }
+.builder-fields input:not([type="checkbox"]), .builder-fields textarea, .builder-fields select { display: block; width: 100%; padding: 12px; margin-top: 8px; background: var(--page); color: var(--foreground); border: 1px solid var(--border-strong); border-radius: 8px; }
+.builder-test { border: 1px solid var(--border); border-radius: 10px; margin: 18px 0; padding: 16px; min-width: 0; }
+.builder-language { display: inline-flex; gap: 8px; margin: 10px 18px 10px 0; }
+.builder-fields textarea { resize: vertical; }
