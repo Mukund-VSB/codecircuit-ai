@@ -2,52 +2,13 @@ import { useRef, useState } from 'react'
 import Editor from './CodeEditor'
 import { usePersistentState } from './usePersistentState'
 import type { Language } from './workspaceTypes'
-
-type Severity = 'high' | 'medium' | 'low'
-
-type ToolFinding = {
-  source: string
-  rule: string
-  severity: Severity
-  line: number | null
-  column: number | null
-  message: string
-}
-
-type AIFinding = {
-  title: string
-  severity: Severity
-  line: number | null
-  explanation: string
-  suggestion: string
-}
-
-type ReviewExecution = { status: string; stage: string; exit_code: number | null; stdout: string; stderr: string; compiler_output: string; output_limited: boolean }
+import { makeReviewReport, reviewReportText } from './reviewReport'
+import type { ReviewExecution, ReviewResult, SavedReview, Severity } from './reviewReport'
 
 function isExecution(value: unknown): value is ReviewExecution {
   return isObject(value) && ['completed', 'compile_error', 'runtime_error', 'timeout', 'output_limit', 'memory_limit'].includes(String(value.status)) &&
     ['compilation', 'execution', 'container'].includes(String(value.stage)) && (value.exit_code === null || (typeof value.exit_code === 'number' && Number.isInteger(value.exit_code))) &&
     typeof value.stdout === 'string' && typeof value.stderr === 'string' && typeof value.compiler_output === 'string' && typeof value.output_limited === 'boolean'
-}
-
-type ReviewResult = {
-  language: Language
-  summary: string
-  program_flow: string[]
-  tool_findings: ToolFinding[]
-  ai_suggestions: AIFinding[]
-  checks_performed: string[]
-  limitations: string[]
-  executed: boolean
-  run_requested?: boolean
-  execution?: ReviewExecution | null
-}
-
-type SavedReview = {
-  code: string
-  intendedBehavior: string
-  stdin?: string
-  result: ReviewResult
 }
 
 const languages: {
@@ -149,6 +110,7 @@ function isSavedReview(value: unknown): value is SavedReview | null {
       typeof value.code === 'string' &&
       value.code.length <= 12000 &&
       isIntent(value.intendedBehavior) &&
+      (value.reviewedAt === undefined || (typeof value.reviewedAt === 'string' && Number.isFinite(Date.parse(value.reviewedAt)))) &&
       (value.stdin === undefined || (typeof value.stdin === 'string' && value.stdin.length <= 10000)) &&
       isReviewResult(value.result))
   )
@@ -193,6 +155,8 @@ export default function Reviewer() {
 
   const [stdin, setStdin, stdinStorageError] = usePersistentState<string>('codecircuit.reviewer.stdin.v1', '', (value): value is string => typeof value === 'string' && value.length <= 10000)
   const [allowRun, setAllowRun] = useState(false)
+  const [includeReportSource, setIncludeReportSource] = useState(false)
+  const [exportNotice, setExportNotice] = useState('')
   const [reviewing, setReviewing] = useState(false)
   const [error, setError] = useState('')
   const requestInProgress = useRef(false)
@@ -278,6 +242,7 @@ export default function Reviewer() {
         intendedBehavior: submittedBehavior,
         ...(run ? { stdin: submittedInput } : {}),
         result: data,
+        reviewedAt: new Date().toISOString(),
       })
     } catch (caught: unknown) {
       setError(
@@ -292,6 +257,24 @@ export default function Reviewer() {
       requestInProgress.current = false
       setReviewing(false)
       if (run) setAllowRun(false)
+    }
+  }
+
+  function exportReport(format: 'text' | 'json') {
+    if (!savedReview) return
+    try {
+      const report = makeReviewReport(savedReview, includeReportSource, outdated, new Date().toISOString())
+      const content = format === 'json' ? JSON.stringify(report, null, 2) : reviewReportText(report)
+      const blob = new Blob([content], { type: format === 'json' ? 'application/json' : 'text/plain;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `codecircuit-review-${report.language}.${format === 'json' ? 'json' : 'txt'}`
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setExportNotice('Report download requested. Check browser downloads. This contains the saved submission, not current editor changes.')
+    } catch {
+      setExportNotice('The report could not be downloaded. You can still copy the findings below.')
     }
   }
 
@@ -452,6 +435,15 @@ export default function Reviewer() {
             </p>
           )}
 
+          <section className="panel review-export" aria-label="Download review report">
+            <h2>Download review report</h2>
+            <p className="panel-description">Exports the saved review, findings, execution observations, and limitations. Current editor edits are not included. Diagnostics and AI findings may contain code or input data even when the source option is off; review before sharing.</p>
+            <label className="attachment-consent"><input type="checkbox" checked={includeReportSource}
+              onChange={(event) => setIncludeReportSource(event.target.checked)} />Include the reviewed source code and recorded standard input</label>
+            <button type="button" className="secondary-button" onClick={() => exportReport('text')}>Download text report</button>
+            <button type="button" className="secondary-button" onClick={() => exportReport('json')}>Download JSON report</button>
+            {exportNotice && <p role="status">{exportNotice}</p>}
+          </section>
           {result.run_requested && <section className="panel">
             <h2>Observed execution result</h2>
             {result.execution ? <>

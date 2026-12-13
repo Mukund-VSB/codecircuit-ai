@@ -94,3 +94,6 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .review-run-options { margin: 24px 0; padding-top: 20px; border-top: 1px solid var(--border); }
 .review-run-options textarea { display: block; width: 100%; padding: 14px; margin: 12px 0; background: var(--page); color: var(--foreground); border: 1px solid var(--border-strong); border-radius: 8px; resize: vertical; }
 .review-run-options .attachment-consent { display: flex; gap: 10px; line-height: 1.5; margin: 16px 0; }
+
+.review-export button { margin: 16px 12px 0 0; }
+.review-export .attachment-consent { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; }

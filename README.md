@@ -297,3 +297,14 @@ node --experimental-strip-types --test tests/chatBackup.test.mjs tests/chatSessi
 Reviewer keeps source-only Review code as its default. To collect execution evidence, enter all standard input, check the run permission, and click Run and review. The same restricted Python/C/C++/Java runners and limits used by Compiler perform one run. Compilation errors, runtime output, errors, exit codes, and timeout/output limits are displayed separately from AI suggestions. The AI receives bounded diagnostic excerpts and the supplied input to explain observed failures.
 
 One successful run does not prove correctness. Compile failures do not count as program execution. If Docker is unavailable, source checks and AI analysis may still finish with a limitation; if AI fails, completed execution evidence is retained. This does not implement breakpoint debugging or automatic code fixing. Changing code, intended behavior, language, or execution input marks stored results as outdated.
+
+## Downloadable review reports
+
+After a completed review, download a readable text report or structured JSON. Reports include the reviewed language, intended behavior, AI summary and suggestions, automated findings, execution observations, checks, and limitations. They describe the saved submission and explicitly flag when it differs from current editor contents.
+
+Full reviewed source and recorded standard input are excluded unless the inclusion checkbox is selected. Findings and diagnostics can still contain snippets or user data, so inspect reports before sharing. Downloads stay local; they do not publish anything. New reviews record completion time separately from export time. Earlier stored reviews keep completion time unknown rather than inventing a date.
+
+```bat
+cd frontend
+node --experimental-strip-types --test tests/reviewReport.test.mjs
+```
