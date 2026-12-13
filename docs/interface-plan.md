@@ -8,6 +8,6 @@ Reviewer provides source-only Review code by default and a separately approved R
 
 Practice loads curated and custom questions. Sample tests are visible; hidden test values are excluded from solver responses. Question Builder is local authoring, not a protected administrator UI.
 
-Personal AI includes saved model choice, named conversations, draft persistence, export/restore, explicit file preview/approval and voice controls. Microphone processing and file content are not activated or sent automatically. Chat model replies are untrusted plain text.
+Personal AI includes saved model choice, named conversations, draft persistence, export/restore, explicit file preview/approval and optional reply read-aloud. Message input is text-only; microphone access is not requested. File content is not sent automatically. Chat model replies are untrusted plain text.
 
 Settings provides Midnight, Forest and Daylight themes plus shared editor preferences. Runtime configuration is read-only. Draft storage is distinct from named database projects and Git backups.

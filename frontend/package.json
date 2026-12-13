@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test tests/chatAttachments.test.mjs tests/chatBackup.test.mjs tests/chatSessions.test.mjs tests/reviewReport.test.mjs tests/voiceSession.test.mjs"
+    "test": "node --experimental-strip-types --test tests/chatAttachments.test.mjs tests/chatBackup.test.mjs tests/chatSessions.test.mjs tests/reviewReport.test.mjs"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",

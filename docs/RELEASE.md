@@ -37,7 +37,11 @@ Earlier end-to-end browser verification covered project save/version conflicts, 
 
 ## Your remaining checks
 
-1. Open the app on your laptop and test actual microphone dictation with the permission controls. Review dictated text before sending. Browser-service dictation is optional and may use your browser provider.
+1. Open the app and try text chat and approved attachments. No microphone setup is required.
 2. Optional: record a short demonstration using [DEMO.md](DEMO.md), then add your repository link to your profile or resume. Review any recordings/reports for private data before sharing.
 
 No more feature development is required for the local portfolio scope. Version 2 is a separate future project phase: user accounts/ownership, protected admin practice publishing, hardened public workers/uploads, and a hosting plan with verified limits.
+
+## Text-input change after 1.0.0
+
+Voice dictation and microphone permissions were removed at the user's request. Personal AI input is now text-only, with approved attachments still available. Optional reply read-aloud remains. No microphone setup or testing is required. Five dictation-only regression tests were removed with the deleted feature; the remaining frontend tests cover the retained functionality.

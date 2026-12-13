@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { isChatLibrary, isModel, migrateLegacyChat, newSession, updateChat } from './chatSessions'
 import type { ChatLibrary, Message } from './chatSessions'
-import VoiceControls from './VoiceControls'
+import ReadAloud from './ReadAloud'
 import ChatModelPicker from './ChatModelPicker'
 import ChatImportPanel from './ChatImportPanel'
 import { usePersistentState } from './usePersistentState'
@@ -24,12 +24,6 @@ function contextFor(messages: Message[], prompt: string): Message[] {
 }
 
 export default function PersonalAI({ active: visible = true }: { active?: boolean }) {
-  const [listening, setListening] = useState(false)
-  useEffect(() => {
-    // Navigation ends microphone use; clear the corresponding send guard.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!visible) setListening(false)
-  }, [visible])
   const [legacy] = useState(() => migrateLegacyChat((key) => window.localStorage.getItem(key), crypto.randomUUID()))
   const [library, setLibrary, historyError] = usePersistentState<ChatLibrary>('codecircuit.chat.sessions.v1', legacy.library, isChatLibrary)
   const session = library.sessions.find((item) => item.id === library.activeId)!
@@ -129,7 +123,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
 
   async function send() {
     const question = draft.trim()
-    if (!question || !modelReady || active.current || messages.length >= 100 || listening || pendingPdf || readingFile || (attachment && !allowAttachment)) return
+    if (!question || !modelReady || active.current || messages.length >= 100 || pendingPdf || readingFile || (attachment && !allowAttachment)) return
     const prompt = attachmentPrompt(question, attachment)
     const controller = new AbortController()
     active.current = controller
@@ -183,12 +177,12 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
     <span className="eyebrow">YOUR LOCAL ASSISTANT</span>
     <h1>Personal AI</h1>
     <p className="panel-description">Ask about studying, writing, planning, or code. Choose an installed local model below. A general-purpose model may give better everyday answers than a coding model.</p>
-    <p className="panel-description">Messages stay in this browser and are sent to your local backend and Ollama. Only attachment text you preview and approve is included when you send. Voice dictation requires separate permission below. Web browsing is not connected.</p>
+    <p className="panel-description">Messages stay in this browser and are sent to your local backend and Ollama. Only attachment text you preview and approve is included when you send. Messages are entered as text; microphone access is not used. Web browsing is not connected.</p>
     {(historyError || legacy.error || modelStorageError) && <p role="alert">{historyError || legacy.error || modelStorageError}</p>}
     <ChatModelPicker model={model} setModel={setModel} busy={busy} onReady={setModelReady} />
     <div className="chat-actions">
       <button className="secondary-button" disabled={busy || (messages.length === 0 && !draft.trim())} onClick={exportChat}>Export conversation</button>
-      <button className="secondary-button" disabled={busy || listening || readingFile || Boolean(attachment || pendingPdf) || library.sessions.length >= 20} onClick={() => {
+      <button className="secondary-button" disabled={busy || readingFile || Boolean(attachment || pendingPdf) || library.sessions.length >= 20} onClick={() => {
         const next = newSession(crypto.randomUUID())
         setLibrary((previous) => ({ ...previous, activeId: next.id, sessions: [...previous.sessions, next] }))
         setError(''); setNotice(''); setRenameTitle('')
@@ -196,7 +190,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
     </div>
     <section className="panel chat-session-picker" aria-label="Saved conversations">
       <label htmlFor="chat-session">Saved conversations ({library.sessions.length}/20)</label>
-      <select id="chat-session" value={session.id} disabled={busy || listening || readingFile || Boolean(attachment || pendingPdf)} onChange={(event) => {
+      <select id="chat-session" value={session.id} disabled={busy || readingFile || Boolean(attachment || pendingPdf)} onChange={(event) => {
         const id = event.target.value
         setLibrary((previous) => ({ ...previous, activeId: id }))
         setError(''); setNotice(''); setRenameTitle('')
@@ -211,7 +205,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
         setLibrary((previous) => updateChat(previous, session.id, (current) => ({ ...current, title })))
         setRenameTitle(''); setNotice('Conversation renamed.')
       }}>Rename conversation</button>
-      <button type="button" className="secondary-button" disabled={busy || listening || readingFile || Boolean(attachment || pendingPdf)} onClick={() => {
+      <button type="button" className="secondary-button" disabled={busy || readingFile || Boolean(attachment || pendingPdf)} onClick={() => {
         if (!window.confirm('Delete this conversation and its draft from this browser? Export it first if you need a copy.')) return
         setLibrary((previous) => {
           const remaining = previous.sessions.filter((item) => item.id !== session.id)
@@ -221,7 +215,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
         setError(''); setNotice('Conversation deleted.'); setRenameTitle('')
       }}>Delete current conversation</button>
     </section>
-    <ChatImportPanel blocked={busy || listening || readingFile || Boolean(attachment || pendingPdf)} full={library.sessions.length >= 20} onImport={(preview) => {
+    <ChatImportPanel blocked={busy || readingFile || Boolean(attachment || pendingPdf)} full={library.sessions.length >= 20} onImport={(preview) => {
       const restored = { ...preview, id: crypto.randomUUID(), title: `${preview.title.slice(0, 65)} (imported)` }
       setLibrary((previous) => previous.sessions.length >= 20 ? previous : ({ ...previous, activeId: restored.id, sessions: [...previous.sessions, restored] }))
       setError(''); setRenameTitle(''); setNotice('Conversation restored as a new chat. No message was sent.')
@@ -236,8 +230,8 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
     </div>
     <p className="panel-description">Only the most recent complete exchanges that fit the context limit are sent (up to 10 exchanges). Older messages remain visible. AI answers can be incorrect.</p>
     <form className="panel chat-composer" onSubmit={(event) => { event.preventDefault(); void send() }}>
-      {visible && <VoiceControls key={session.id} active={visible} busy={busy} draft={draft} setDraft={setDraft}
-        reply={messages.at(-1)?.role === 'assistant' ? messages.at(-1)!.content : ''} onListening={setListening} />}
+      {visible && <ReadAloud key={session.id} busy={busy}
+        reply={messages.at(-1)?.role === 'assistant' ? messages.at(-1)!.content : ''} />}
       <label htmlFor="chat-prompt">Message</label>
       <textarea id="chat-prompt" maxLength={3000} value={draft} disabled={busy}
         onChange={(event) => setDraft(event.target.value)} placeholder="Ask Personal AI…" rows={5} />
@@ -264,7 +258,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
         </section>}
       </div>
       <p className="panel-description">{draft.length}/3000 characters · {messages.length / 2}/50 exchanges saved</p>
-      <button className="primary-button" type="submit" disabled={busy || !modelReady || listening || Boolean(pendingPdf) || readingFile || !draft.trim() || messages.length >= 100 || Boolean(attachment && !allowAttachment)}>{busy ? 'Thinking…' : 'Send message'}</button>
+      <button className="primary-button" type="submit" disabled={busy || !modelReady || Boolean(pendingPdf) || readingFile || !draft.trim() || messages.length >= 100 || Boolean(attachment && !allowAttachment)}>{busy ? 'Thinking…' : 'Send message'}</button>
       {busy && <button className="secondary-button" type="button" onClick={() => active.current?.abort()}>Stop waiting</button>}
       {messages.length >= 100 && <p>Conversation full. Export it and start a new conversation.</p>}
       {busy && <p role="status">Waiting for your local model…</p>}

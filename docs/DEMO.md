@@ -9,7 +9,7 @@ Prepare before the interview: start Docker, Ollama and the two application serve
 3. **AI Writer (45 seconds):** request a short sum program. Explain that generated code is a draft, then transfer it to Compiler only after confirming. Do not imply AI-generated code is guaranteed correct.
 4. **Reviewer (60 seconds):** use `print(missing_name)`. Source-only analysis shows Ruff F821. Approved Run and review additionally shows the real NameError. Distinguish deterministic observations from AI suggestions; show report download. AI may take longer than this segment, so a clearly labeled previous saved review is acceptable.
 5. **Practice (45 seconds):** Sum Two Integers with a correct solution passes 5/5 tests. `print(12)` passes only the matching sample (1/5). Explain that hidden-test values are not returned in solver responses. Question Builder authors local exercises; admin access is future work.
-6. **Personal AI (45 seconds):** show a saved conversation, its model label, and export/restore. Use the provided harmless text/PDF fixture to show preview and approval. Show the voice controls; do not claim microphone testing if you have not tried it on your device.
+6. **Personal AI (45 seconds):** show a saved conversation, its model label, and export/restore. Use the provided harmless text/PDF fixture to show preview and approval. Show text input and optional reply read-aloud; no microphone is needed.
 7. **Settings and close (30 seconds):** switch theme, point out shared editor settings, then state version 2 boundaries: accounts, protected admin workflows and public deployment.
 
 Do not demonstrate every feature in one sitting. Prefer a coherent code -> run -> review -> practice story over rapidly clicking every page.
@@ -20,7 +20,7 @@ Do not demonstrate every feature in one sitting. Prefer a coherent code -> run -
 - Docker runs code with resource limits and disabled networking. This is defense in depth, not a public-hosting security guarantee.
 - Ollama serves local models. Personal AI chooses installed local text models; code tools use the coding model.
 - SQLite stores named projects and authored questions. Drafts, chat history and selected results are browser-local.
-- Tests cover stale updates, private-test separation, execution evidence, upload bounds, model routing and voice lifecycle. Actual speech capture is browser/device-dependent.
+- Tests cover stale updates, private-test separation, execution evidence, upload bounds, model routing and report generation. Read-aloud depends on installed device voices.
 
 ## Common interview questions
 

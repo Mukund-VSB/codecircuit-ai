@@ -53,6 +53,6 @@ export default function ChatImportPanel({ blocked, full, onImport }: Props) {
       }}>Cancel import</button>
     </section>}
     {full && <p role="alert">The 20-conversation limit is reached. Export and remove an unneeded chat before restoring another.</p>}
-    {blocked && <p className="panel-description">Finish the current request or dictation, and remove any unsent attachment before importing.</p>}
+    {blocked && <p className="panel-description">Finish the current request, and remove any unsent attachment before importing.</p>}
   </section>
 }

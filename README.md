@@ -15,13 +15,13 @@ This release is a local application, not a public multi-user service. [Demo guid
 | Reviewer | Ruff checks for Python, AI review for all four languages, optional approved Docker execution, observed errors, and text/JSON reports. |
 | Practice | Sample and hidden tests, actual execution-based verdicts and pass percentages. |
 | Question Builder | Local authoring with sample/hidden tests and duplicate-publish protection. Not an authenticated admin console. |
-| Personal AI | Local model selection, saved named conversations and drafts, export/restore, text/PDF attachments with preview and approval, browser-dependent dictation and local-voice read-aloud. |
+| Personal AI | Local model selection, saved named conversations and drafts, export/restore, text/PDF attachments with preview and approval, text-only message input and optional local-voice read-aloud. |
 | Projects | SQLite create/open/update, optimistic version conflicts, project JSON import/export. |
 | Settings | Three themes, shared editor preferences, saved browser state and live service-readiness checks. |
 
 ## Setup (Windows 11, Command Prompt)
 
-Install Git, Python 3.13, Node.js 24, Docker Desktop with WSL 2/Linux containers, and Ollama. Enable virtualization for Docker. Initial downloads need internet access; ordinary execution and local AI then use installed assets. Optional browser-service dictation can involve the browser provider and requires a separate opt-in.
+Install Git, Python 3.13, Node.js 24, Docker Desktop with WSL 2/Linux containers, and Ollama. Enable virtualization for Docker. Initial downloads need internet access; ordinary execution and local AI then use installed assets.
 
 ```bat
 git clone https://github.com/Mukund-VSB/codecircuit-ai.git
@@ -105,7 +105,7 @@ Review reports describe the saved submission, not later editor changes. Full sou
 - Runners disable networking, use non-root users/read-only root filesystems, drop capabilities and limit CPU/process/output resources. These restrictions are not enough to accept hostile public submissions without further hardening.
 - AI summaries, fixes, severity and line references can be wrong. Tool findings are kept separate. One run or a configured test score does not establish universal correctness.
 - Text/source attachment: 16 KB and 2,500 characters. PDF: 1 MB, 20 pages, at most 2,500 extracted characters. No OCR, image understanding, Office-document parsing or web research. Selection, extraction and AI inclusion are separate user actions.
-- Dictation is browser-dependent and explicit-start. On-device-only is the default; a separate opt-in permits provider processing. It fills the editable draft and never sends messages or executes commands automatically. Live microphone validation remains a user/device check.
+- Personal AI accepts text input and approved attachments. Voice dictation and microphone permissions have been removed. Optional read-aloud uses installed device voices.
 - Up to 20 local chat sessions and 50 exchanges each, subject to browser quota. Chat context includes at most ten recent complete exchanges within the configured text budget. Cloud models are rejected by Personal AI.
 - Local authored questions are immutable in this release, with 100-question and ten-test limits. Authors supply expected answers. Hidden values are omitted from solver responses but readable to someone with local database access.
 - **No login, per-user ownership, protected administrator role, public hosting or claim of free unlimited cloud usage.**
