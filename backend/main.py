@@ -50,7 +50,7 @@ pdf_lock = asyncio.Lock()
 app = FastAPI(
     title="CodeCircuit.AI API",
     description="Local backend for the coding workspace.",
-    version="0.1.0",
+    version="1.0.0",
 )
 
 
@@ -91,7 +91,7 @@ def health():
     return {
         "status": "ok",
         "service": "CodeCircuit.AI backend",
-        "version": "0.1.0",
+        "version": "1.0.0",
     }
 
 

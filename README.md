@@ -2,319 +2,116 @@
 
 **Write. Run. Review. Improve.**
 
-A local AI coding workspace that brings a four-language compiler, code generation, source review, and coding practice into one application. Built with React, TypeScript, FastAPI, Docker, SQLite, and Ollama.
+Version **1.0.0 - local portfolio edition**. A single-user coding and AI workspace for Windows, built with React, TypeScript, Monaco, FastAPI, Docker, SQLite and Ollama. It uses a downloaded local model and requires no paid AI API or hosting.
 
-> Work in progress. The current application runs locally for personal use. It does not yet provide user accounts or public multi-user hosting.
+This release is a local application, not a public multi-user service. [Demo guide](docs/DEMO.md) · [Architecture](docs/architecture.md) · [Release checks](docs/RELEASE.md) · [Version 1 scope](docs/requirements.md)
 
 ## Features
 
-| Tool | Current capabilities |
+| Area | Implemented behavior |
 | --- | --- |
-| Compiler | Edit and execute single-file Python, C, C++, and Java programs; supply standard input; inspect output, compiler messages, and execution errors. |
-| AI Writer | Generate code and explanations using a local model; transfer generated code to the compiler after confirmation. |
-| Reviewer | Explain program flow and suggest improvements; display Ruff findings separately from AI suggestions. Ruff checks currently support Python only. |
-| Coding Practice | Solve curated questions; run samples or submit against the complete configured test set; receive per-test verdicts and pass percentages. |
-| Project storage | Create, open, and update named projects in SQLite; reject updates from stale project versions. |
-| Export and import | Download saved projects as JSON; preview imports and create separate project copies without executing code. |
-| Settings and themes | Midnight, Forest, and Daylight themes; saved font size, tab width, line wrapping, minimap, line numbers, and editor color preferences. |
-| Persistence and readiness | Restore browser drafts and selected results; check backend, Ollama, model, and Docker availability. |
+| Compiler | Single-file Python, C, C++ and Java; stdin; compiler/runtime diagnostics; execution limits. |
+| AI Writer | Local code generation and explanation; guarded transfer to Compiler. Generated code is never automatically executed. |
+| Reviewer | Ruff checks for Python, AI review for all four languages, optional approved Docker execution, observed errors, and text/JSON reports. |
+| Practice | Sample and hidden tests, actual execution-based verdicts and pass percentages. |
+| Question Builder | Local authoring with sample/hidden tests and duplicate-publish protection. Not an authenticated admin console. |
+| Personal AI | Local model selection, saved named conversations and drafts, export/restore, text/PDF attachments with preview and approval, browser-dependent dictation and local-voice read-aloud. |
+| Projects | SQLite create/open/update, optimistic version conflicts, project JSON import/export. |
+| Settings | Three themes, shared editor preferences, saved browser state and live service-readiness checks. |
 
-## Architecture
+## Setup (Windows 11, Command Prompt)
 
-```text
-React + TypeScript + Monaco Editor
-               |
-        Vite /api proxy
-               |
-          FastAPI backend
-          /     |      \
-     Ollama   SQLite   Docker runners
-       |                 |
- Local coding model   Python / GCC / G++ / Java
-```
-
-Submitted programs run in temporary Docker containers. The backend coordinates execution, local AI requests, static analysis, practice evaluation, and project storage.
-
-## Requirements
-
-The documented setup targets **Windows 11 with Command Prompt**, Python 3.13, and Node.js 24.
-
-Install:
-
-- Git
-- Python 3.13 with pip
-- Node.js 24 with npm
-- Docker Desktop configured for Linux containers through WSL 2
-- Ollama
-
-Local model speed depends on available RAM and GPU memory. The development machine used 24 GB RAM and an NVIDIA RTX 4050 Laptop GPU with 6 GB dedicated memory; the model used both CPU and GPU memory.
-
-Internet access is needed for the initial dependency, image, and model downloads. Core execution and AI features run locally once their required assets are installed. No paid AI API is required for this configuration; existing hardware, storage, electricity, and internet are still needed.
-
-## Installation
-
-### 1. Clone the repository
+Install Git, Python 3.13, Node.js 24, Docker Desktop with WSL 2/Linux containers, and Ollama. Enable virtualization for Docker. Initial downloads need internet access; ordinary execution and local AI then use installed assets. Optional browser-service dictation can involve the browser provider and requires a separate opt-in.
 
 ```bat
 git clone https://github.com/Mukund-VSB/codecircuit-ai.git
 cd codecircuit-ai
-```
-
-Run the following setup commands from this repository root unless instructed otherwise.
-
-### 2. Install backend dependencies
-
-```bat
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-The dependency file was captured on Windows and includes Windows-specific packages. Other operating systems may require dependency adjustments.
-
-### 3. Prepare the local AI model
-
-Start Ollama, then download the configured model:
-
-```bat
-ollama pull qwen2.5-coder:7b
-```
-
-The backend expects Ollama at `http://127.0.0.1:11434`. Model configuration currently lives in `backend/ai_service.py`.
-
-For local-only operation, add the user environment variable `OLLAMA_NO_CLOUD` with value `1`, then restart Ollama. Optionally set `OLLAMA_MODELS` to a storage folder of your choice before downloading models.
-
-### 4. Prepare execution images
-
-Start Docker Desktop and wait until its engine is running. From the repository root:
-
-```bat
-docker pull python:3.13-slim
-docker build -f runner/Dockerfile.native -t localcodeai-native:1 .
-docker build -f runner/Dockerfile.java -t localcodeai-java:1 .
-```
-
-The `localcodeai-*` image names are retained internal identifiers required by the current runners.
-
-### 5. Install frontend dependencies
-
-```bat
 cd frontend
 npm ci
 cd ..
 ```
 
-## Run the application
-
-Keep Docker Desktop and Ollama running.
-
-**Terminal 1 - backend**, from the repository root:
+Start Ollama and Docker Desktop, then prepare assets:
 
 ```bat
-.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
+ollama pull qwen2.5-coder:7b
+docker pull python:3.13-slim
+docker build -f runner/Dockerfile.native -t localcodeai-native:1 .
+docker build -f runner/Dockerfile.java -t localcodeai-java:1 .
 ```
 
-**Terminal 2 - frontend**, from the repository root:
+The internal image names remain `localcodeai-*`. Model speed depends on available memory; the development laptop has 24 GB RAM and a 6 GB RTX 4050. The Windows dependency file includes `pywin32`; other operating systems need dependency adjustments. No universal minimum hardware specification is claimed.
+
+## Start and stop
+
+Keep Ollama and Docker running. In terminal 1, from the repository root:
+
+```bat
+.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+In terminal 2:
 
 ```bat
 cd frontend
 npm run dev
 ```
 
-Open **http://127.0.0.1:5173**.
+Open **http://127.0.0.1:5173/**. API docs: **http://127.0.0.1:8000/docs**. Stop the two servers with **Ctrl+C**. Backend `--reload` is optional during development; omit it for a steady demo or live smoke check. The frontend dev server's API proxy is required by this setup; `npm run build` does not deploy or start the backend.
 
-- API documentation: http://127.0.0.1:8000/docs
-- Backend health: http://127.0.0.1:8000/api/health
-- Service readiness: http://127.0.0.1:8000/api/readiness
+Use the same browser and address consistently: `localhost` and `127.0.0.1` have separate storage. If a service becomes unavailable, check Home or Settings readiness, confirm Docker/Ollama are running, and refresh the check. If a backend reload interrupted a request, let it finish restarting before retrying.
 
-Use the same browser and address consistently to access browser-saved drafts. `localhost` and `127.0.0.1` have separate browser storage.
+## Verification
 
-Stop each server with **Ctrl+C** in its terminal.
-
-## Example workflow
-
-1. In AI Writer, select Python and ask: `Read two integers on separate lines and print their sum.`
-2. Generate code and choose **Open in Compiler**.
-3. Confirm replacing the target draft.
-4. Enter `7` and `5` on separate lines in Standard input.
-5. Run the program and verify the output is `12`.
-6. Give the project a name and choose **Save as New Project**.
-7. Reopen it from Home, update it, or export a JSON copy.
-
-Code generation, review, importing, and saving do not automatically execute submitted code.
-
-## Validation
-
-Build the frontend:
-
-```bat
-cd frontend
-npm run build
-```
-
-The current build may report a chunk-size warning because Monaco remains a substantial dependency. This warning does not indicate a failed build.
-
-Manual checks performed during development include:
-
-- Successful execution for all four languages.
-- Python and Java standard-input handling.
-- C compiler-error reporting and Python infinite-loop timeout.
-- AI generation, compiler transfer, and transfer cancellation.
-- Python Ruff findings and AI review presentation.
-- Correct and incorrect practice submissions with expected scores.
-- Browser persistence across page refreshes.
-- Project creation, loading, updates, and stale-version rejection.
-- Project export and import with a new project identity.
-
-These are manual validation results. Automated project-storage regression checks additionally cover content preservation, version conflicts, distinct project identities, missing projects, input validation, and SQL-like project names. Tests use a temporary database and do not modify saved user projects.
-
-Run them from the repository root:
+From the repository root:
 
 ```bat
 .venv\Scripts\python.exe -m unittest discover -s tests -v
+.venv\Scripts\python.exe -m pip check
+cd frontend
+npm test
+npm run lint
+npm run build
+npm audit
+cd ..
 ```
 
-The frontend loads tool screens and Monaco on demand, keeping editor assets out of the initial homepage bundle.
-
-## Execution constraints and limitations
-
-- Single-file programs only; standard input must be supplied before running.
-- Java programs must use `public class Main` without a package declaration.
-- Runtime limit: 5 seconds. Native and Java compilation limit: 15 seconds, with separate overall container deadlines.
-- Container memory: 256 MB for Python and 512 MB for C/C++ and Java. Java additionally has JVM heap limits.
-- Runners disable container networking, use non-root users and read-only root filesystems, drop Linux capabilities, and restrict CPU, process counts, and output files.
-- Container isolation is not a complete security boundary. The current runners and shared supervisor environment require further hardening before accepting hostile public submissions.
-- AI findings, severity estimates, generated code, and line references can be inaccurate. Review does not prove correctness.
-- Practice scores describe the configured tests only. Hidden tests stay out of normal responses but remain readable in local backend source files.
-- Practice currently runs each test in a new container and recompiles compiled languages for each test, which can be slow.
-- Named projects are shared within the local backend; authentication and per-user authorization are not implemented.
-- Settings supports saved appearance and editor preferences. Runtime limits and model selection remain read-only and are configured in backend source.
-- Vite's API proxy is configured for the development server. A production deployment needs its own routing and serving configuration; `npm run build` alone does not deploy the backend.
-
-## Project files and backups
-
-```text
-backend/       API, local AI, analysis, practice, and project services
-frontend/      React interface and browser persistence
-runner/        Docker orchestration, supervisors, and image definitions
-docs/          Requirements, interface plan, and architecture notes
-requirements.txt
-```
-
-Named projects live in `runtime/projects.sqlite3`, which is created automatically and excluded from Git. Browser drafts and generated results live in browser storage and are not uploaded to GitHub.
-
-Use project JSON exports to back up individual saved projects. Export includes the latest database version, not unsaved browser edits. Clearing browser data removes browser drafts; deleting the database removes named projects. A Git push does not back up either store.
-
-Do not commit API keys, `.env` files, virtual environments, dependency folders, or private project databases.
-
-## Personal AI
-
-Personal AI supports general conversation using the installed local model, with browser-saved messages and drafts, JSON export, and follow-up context. The latest complete exchanges are sent within a 12,000-character budget (up to ten prior exchanges). Conversations hold up to 50 exchanges. Replies are shown as plain text; model text cannot render HTML.
-
-Personal AI defaults to the coding model, with a saved selector for other installed local text-generation models. Coding models may be weaker for general conversation. Optional text attachments support one UTF-8 text/source file up to 16 KB and 2,500 characters, with a preview and per-file approval before sending to local Ollama. Sent file contents become part of browser chat history and exports. Unsent attachments are kept in memory and must be reselected after refresh. PDF text extraction supports up to 1 MB and 20 pages. Office, image, and archive parsing are not supported. Browser dictation and device-voice read-aloud are available where supported. No browsing or external AI provider is connected yet. Stop waiting cancels the browser request; the local generation may still finish. This remains a local single-user application.
-
-## Planned extensions
-
-These are planned, not current capabilities:
-
-- Extend Personal AI with additional document formats and dedicated offline speech models.
-- Optional external AI-provider integration, subject to provider capabilities and usage limits.
-- User accounts and project ownership.
-- Admin-created practice tests and user attempts.
-- Evaluation of public hosting options and stronger execution isolation. Free unlimited hosting or AI usage is not guaranteed.
-
-The project is maintained as **one integrated repository**.
-
-## Author
-
-[Mukund-VSB](https://github.com/Mukund-VSB)
-
-Attachment validation checks (Node 24 or later):
+With the backend, Docker and Ollama running, exercise the real installation:
 
 ```bat
-cd frontend
-node --experimental-strip-types --test tests/chatAttachments.test.mjs
+.venv\Scripts\python.exe scripts/check_local.py
 ```
 
-## Voice controls
+Add `--ai` for two real local AI requests. They may take several minutes; generated code is not executed by the checker. The checker does not create or change saved projects, questions, or conversations. Backend regression tests use temporary databases. The Monaco editor remains a large, separately loaded asset; its build chunk-size warning is expected and is not a build failure. Dependency audits describe advisories known at the time of the check, not a guarantee of security.
 
-Personal AI offers explicit-start dictation into the editable message draft. It never sends messages or executes commands automatically. Microphone consent is required each time the voice panel opens; browser microphone permission is also required. Recording stops after one utterance or 30 seconds, on Stop dictation, or when leaving Personal AI. Dictation appends up to the 3,000-character draft limit.
+## Data and backups
 
-On-device-only recognition is the default. Browsers or language packs that do not support it show a useful error. A separate unchecked opt-in allows the browser's recognition service, which may send audio to the browser provider. This does not use Ollama for speech recognition. No recording files are stored by this application. Browser-service processing is subject to the browser provider's policies.
+| Data | Location |
+| --- | --- |
+| Named projects and optimistic versions | `runtime/projects.sqlite3` |
+| Published custom questions and test cases | `runtime/practice.sqlite3` |
+| Editor drafts, AI/review results, chats, preferences, authoring drafts | Browser storage for this origin |
 
-Read latest reply uses only speech-synthesis voices reported as local to the device. Playback starts only on a button click and stops when leaving the chat. Voice availability and language coverage depend on the browser and operating system. Voice controls are unsupported in some embedded browsers; text chat remains available.
+`runtime/`, `.env*`, virtual environments, dependencies and generated builds are excluded from Git. A Git push does **not** back up user data. Export named projects and chats from the interface; copy local databases while the backend is stopped for a complete database backup. Keep browser drafts separately if important. Multiple tabs do not merge simultaneous chat edits.
 
-Reference: [MDN SpeechRecognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition).
+Review reports describe the saved submission, not later editor changes. Full source and recorded input are optional; findings and diagnostics can still contain code or user data. Review before sharing.
 
-Voice lifecycle tests use a fake recognition engine without activating a microphone:
+## Limits and honest scope
 
-```bat
-cd frontend
-node --experimental-strip-types --test tests/voiceSession.test.mjs tests/chatAttachments.test.mjs
-```
+- Single-file programs using standard libraries. Supply all stdin before running; Java uses `public class Main` without a package declaration. No interactive terminal, arbitrary package installs or breakpoint debugger.
+- Execution: five seconds. C/C++/Java compilation: 15 seconds, with overall container deadlines. Memory: Python 256 MB; native/Java 512 MB, with additional JVM heap settings.
+- Runners disable networking, use non-root users/read-only root filesystems, drop capabilities and limit CPU/process/output resources. These restrictions are not enough to accept hostile public submissions without further hardening.
+- AI summaries, fixes, severity and line references can be wrong. Tool findings are kept separate. One run or a configured test score does not establish universal correctness.
+- Text/source attachment: 16 KB and 2,500 characters. PDF: 1 MB, 20 pages, at most 2,500 extracted characters. No OCR, image understanding, Office-document parsing or web research. Selection, extraction and AI inclusion are separate user actions.
+- Dictation is browser-dependent and explicit-start. On-device-only is the default; a separate opt-in permits provider processing. It fills the editable draft and never sends messages or executes commands automatically. Live microphone validation remains a user/device check.
+- Up to 20 local chat sessions and 50 exchanges each, subject to browser quota. Chat context includes at most ten recent complete exchanges within the configured text budget. Cloud models are rejected by Personal AI.
+- Local authored questions are immutable in this release, with 100-question and ten-test limits. Authors supply expected answers. Hidden values are omitted from solver responses but readable to someone with local database access.
+- **No login, per-user ownership, protected administrator role, public hosting or claim of free unlimited cloud usage.**
 
-## PDF attachments
+## Version 2 (separate future work)
 
-Selecting a PDF does not immediately upload it. Click **Extract PDF text locally** to send it to the local backend. The parser runs in a separate process with an eight-second deadline and one extraction at a time; original bytes are not written to an application file. Maximum input is 1 MB and 20 pages. Decoded stream limits reduce resource usage but do not make the parser suitable for hostile public uploads.
+Authenticated users and ownership, admin-only practice publishing, question versioning, stronger public execution/upload isolation, rate limits, and deployment/provider choices with verified quotas. These do not block completion of the local portfolio release.
 
-The preview must fit 2,500 characters, including page labels; longer documents are rejected without silent truncation. Pages without readable text are counted. Images, charts, layout, and scanned pages without text are not interpreted. OCR and passwords are not supported. Review the preview and separately approve inclusion in local Ollama chat. Approved text is stored in browser conversation history and exports; unsubmitted previews are held only in memory.
-
-This is local-only functionality. Further upload hardening is required before a public multi-user deployment. Text extraction limitations are described in the [pypdf documentation](https://pypdf.readthedocs.io/en/stable/user/extract-text.html).
-
-## Choosing a Personal AI model
-
-Personal AI lists installed local Ollama models and remembers your selection in browser storage. Refresh models after installing or removing a model through Ollama. Missing saved models remain visible as unavailable; the application does not silently choose another model. New replies record which model generated them; older replies without metadata remain readable.
-
-The backend checks installation and chat capabilities before generation and rejects remote/cloud models. This screen never downloads a model, changes the coding tools' model, or accepts a custom provider URL. If you switch models mid-conversation, the recent conversation context is still shared with the newly selected local model. Availability does not guarantee your laptop has enough memory to run every installed model.
-
-API references: [Ollama local models](https://github.com/ollama/ollama/blob/main/docs/api.md#list-local-models) and [model metadata](https://github.com/ollama/ollama/blob/main/api/types.go).
-
-## Saved conversations
-
-Personal AI keeps up to 20 named conversations, each with its own messages and unsent draft. New conversation preserves the previous chat; the selector restores another chat's history and draft. Rename chats for easier navigation. A first message supplies a default title. Explicit Delete current conversation asks for confirmation; export important conversations first. Single-chat exports include the title, messages, and draft.
-
-Earlier single-chat history and draft are migrated into Earlier conversation on first use; original storage keys are retained. Existing model metadata is preserved. Conversations stay in this browser, not in the project database or GitHub. Browser quota errors are shown without erasing the in-memory copy. Multiple browser tabs do not merge simultaneous chat edits; use one tab for chat editing until server-backed accounts are added.
-
-Session migration and isolation checks:
-
-```bat
-cd frontend
-node --experimental-strip-types --test tests/chatSessions.test.mjs tests/chatAttachments.test.mjs tests/voiceSession.test.mjs
-```
-
-## Restoring chat backups
-
-Use Restore a conversation in Personal AI to select a JSON conversation export (maximum 1 MB). Inspect its title, exchange count, messages, and unsent draft, then choose Import as new conversation. Restores receive a fresh session ID and never replace an existing chat. Earlier exports without a format version or title remain supported. Invalid roles, incomplete exchanges, oversized fields, unknown versions, and project exports are rejected.
-
-Importing reads and saves content only in this browser. It does not send anything to an AI model, speak content, or execute code. Sending a later follow-up includes recent imported history within the normal context budget. Review unfamiliar backups before continuing. Imports count toward the 20-chat limit and remain subject to browser storage quotas.
-
-```bat
-cd frontend
-node --experimental-strip-types --test tests/chatBackup.test.mjs tests/chatSessions.test.mjs tests/chatAttachments.test.mjs tests/voiceSession.test.mjs
-```
-
-## Run and review
-
-Reviewer keeps source-only Review code as its default. To collect execution evidence, enter all standard input, check the run permission, and click Run and review. The same restricted Python/C/C++/Java runners and limits used by Compiler perform one run. Compilation errors, runtime output, errors, exit codes, and timeout/output limits are displayed separately from AI suggestions. The AI receives bounded diagnostic excerpts and the supplied input to explain observed failures.
-
-One successful run does not prove correctness. Compile failures do not count as program execution. If Docker is unavailable, source checks and AI analysis may still finish with a limitation; if AI fails, completed execution evidence is retained. This does not implement breakpoint debugging or automatic code fixing. Changing code, intended behavior, language, or execution input marks stored results as outdated.
-
-## Downloadable review reports
-
-After a completed review, download a readable text report or structured JSON. Reports include the reviewed language, intended behavior, AI summary and suggestions, automated findings, execution observations, checks, and limitations. They describe the saved submission and explicitly flag when it differs from current editor contents.
-
-Full reviewed source and recorded standard input are excluded unless the inclusion checkbox is selected. Findings and diagnostics can still contain snippets or user data, so inspect reports before sharing. Downloads stay local; they do not publish anything. New reviews record completion time separately from export time. Earlier stored reviews keep completion time unknown rather than inventing a date.
-
-```bat
-cd frontend
-node --experimental-strip-types --test tests/reviewReport.test.mjs
-```
-
-## Local practice-question builder
-
-Open Question Builder to author a problem, constraints, supported languages, 1-3 sample tests, and 1-7 hidden tests. Preview the question and publish it to the local Practice library. New questions appear alongside built-ins; Practice refreshes its list after publication. Publishing never runs solution code or verifies the expected answers. Authors must check test accuracy themselves.
-
-Authoring drafts, including hidden tests, stay in browser storage. Published questions and tests live in `runtime/practice.sqlite3`, excluded from Git. Solver question responses include samples only; grading outcomes do not return hidden inputs or expected answers. Hidden tests remain accessible to anyone with local database access.
-
-This is **local authoring, not an authenticated admin console**. Anyone able to reach this local backend can publish; keep it bound to loopback. Admin authorization, question editing/versioning, and public hosting are later work. Published questions are immutable in this version. Limits: 100 custom questions, 10 tests per question, and 50,000 serialized characters per question. Repeating the same publish request is idempotent; changed contents under the same request ID are rejected rather than overwritten.
-
-Back up `runtime/practice.sqlite3` separately from GitHub. A Git push does not contain authored questions or browser drafts.
+Maintained as one integrated repository by [Mukund-VSB](https://github.com/Mukund-VSB).

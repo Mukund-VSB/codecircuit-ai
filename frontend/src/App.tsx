@@ -210,7 +210,7 @@ function App() {
           <span>
             Workspace / <strong>{page}</strong>
           </span>
-          <span className="version-badge">Version 0.1</span>
+          <span className="version-badge">Version 1.0</span>
         </header>
 
         {page === 'Home' && (

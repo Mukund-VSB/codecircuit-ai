@@ -1,13 +1,14 @@
 {
-  "name": "frontend",
+  "name": "codecircuit-ai",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types --test tests/chatAttachments.test.mjs tests/chatBackup.test.mjs tests/chatSessions.test.mjs tests/reviewReport.test.mjs tests/voiceSession.test.mjs"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
@@ -31,7 +32,7 @@
   },
   "overrides": {
     "monaco-editor": {
-      "dompurify": "3.4.16"
+      "dompurify": "3.5.1"
     }
   }
 }

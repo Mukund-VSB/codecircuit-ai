@@ -1,31 +1,22 @@
-# LocalCodeAI — Version 1 Requirements
+# CodeCircuit.AI 1.0 - Local portfolio scope
 
-## Goal
-A local coding workspace using free tools and a downloadable AI model.
-No paid APIs or hosting required.
+Version 1 is feature-frozen as a single-user local Windows application. It requires no paid AI API or hosting. Existing hardware, storage, electricity and initial internet downloads are still required.
 
-## Supported languages
-C, C++, Java, Python.
+Delivered:
 
-## Tools
-1. Compiler: edit code, provide input, run, stop, and view output/errors.
-2. AI Writer: generate code from English and transfer it to the editor.
-3. Reviewer: identify issues, suggest fixes, and explain program flow.
-4. Practice: solve curated questions and receive test results and feedback.
+- Single-file Python/C/C++/Java editing, stdin, compilation/execution and diagnostics.
+- Local AI code generation, explanations and guarded transfer to Compiler.
+- Source review with Ruff Python checks, optional approved execution evidence, AI explanation and downloadable reports.
+- Curated and locally authored practice questions, sample/hidden test grading and per-test verdicts.
+- Personal AI with local model selection, named conversations, export/restore, text/PDF previews and browser-dependent voice controls.
+- Named SQLite projects with optimistic update protection, project JSON import/export, browser drafts, three themes and service-readiness checks.
 
-## Shared features
-Consistent navigation, shared editor, draft saving, and readiness indicators.
+Boundaries:
 
-## Execution requirements
-Isolated containers, disabled networking, resource limits,
-execution timeouts, output limits, and cleanup after each run.
+- No arbitrary package installation, multi-file project execution or breakpoint debugging.
+- A run or configured test score does not prove universal correctness. AI suggestions may be wrong.
+- Voice capture depends on browser/device support; live microphone validation is a user check.
+- PDF extraction supports text, not OCR/image understanding; input and extracted-text limits apply.
+- No accounts, per-user authorization, protected admin console or public deployment.
 
-## AI requirements
-Use local Ollama.
-Separate AI suggestions from findings confirmed by tools or tests.
-Never execute generated code automatically.
-
-## Version 1 limits
-Single-file programs and standard input/output.
-No arbitrary package installation, GitHub integration, or breakpoint debugger.
-Practice scores represent tests passed, not universal correctness.
+Version 2 is separate: authenticated multi-user ownership, admin-only practice publishing, stronger isolation/rate limits, and hosting/provider decisions with verified quotas. These are not required to call the local portfolio version complete.
