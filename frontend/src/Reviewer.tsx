@@ -22,6 +22,14 @@ type AIFinding = {
   suggestion: string
 }
 
+type ReviewExecution = { status: string; stage: string; exit_code: number | null; stdout: string; stderr: string; compiler_output: string; output_limited: boolean }
+
+function isExecution(value: unknown): value is ReviewExecution {
+  return isObject(value) && ['completed', 'compile_error', 'runtime_error', 'timeout', 'output_limit', 'memory_limit'].includes(String(value.status)) &&
+    ['compilation', 'execution', 'container'].includes(String(value.stage)) && (value.exit_code === null || (typeof value.exit_code === 'number' && Number.isInteger(value.exit_code))) &&
+    typeof value.stdout === 'string' && typeof value.stderr === 'string' && typeof value.compiler_output === 'string' && typeof value.output_limited === 'boolean'
+}
+
 type ReviewResult = {
   language: Language
   summary: string
@@ -31,11 +39,14 @@ type ReviewResult = {
   checks_performed: string[]
   limitations: string[]
   executed: boolean
+  run_requested?: boolean
+  execution?: ReviewExecution | null
 }
 
 type SavedReview = {
   code: string
   intendedBehavior: string
+  stdin?: string
   result: ReviewResult
 }
 
@@ -105,6 +116,8 @@ function isReviewResult(value: unknown): value is ReviewResult {
     isStringArray(value.checks_performed) &&
     isStringArray(value.limitations) &&
     typeof value.executed === 'boolean' &&
+    (value.run_requested === undefined || typeof value.run_requested === 'boolean') &&
+    (value.execution === undefined || value.execution === null || isExecution(value.execution)) &&
     Array.isArray(value.tool_findings) &&
     value.tool_findings.every(
       (item) =>
@@ -136,6 +149,7 @@ function isSavedReview(value: unknown): value is SavedReview | null {
       typeof value.code === 'string' &&
       value.code.length <= 12000 &&
       isIntent(value.intendedBehavior) &&
+      (value.stdin === undefined || (typeof value.stdin === 'string' && value.stdin.length <= 10000)) &&
       isReviewResult(value.result))
   )
 }
@@ -177,6 +191,8 @@ export default function Reviewer() {
       isSavedReview,
     )
 
+  const [stdin, setStdin, stdinStorageError] = usePersistentState<string>('codecircuit.reviewer.stdin.v1', '', (value): value is string => typeof value === 'string' && value.length <= 10000)
+  const [allowRun, setAllowRun] = useState(false)
   const [reviewing, setReviewing] = useState(false)
   const [error, setError] = useState('')
   const requestInProgress = useRef(false)
@@ -191,6 +207,7 @@ export default function Reviewer() {
         draftStorageError,
         intentStorageError,
         reviewStorageError,
+        stdinStorageError,
       ].filter(Boolean),
     ),
   )
@@ -199,16 +216,18 @@ export default function Reviewer() {
     savedReview !== null &&
     (savedReview.result.language !== language ||
       savedReview.code !== drafts[language] ||
-      savedReview.intendedBehavior !== intendedBehavior.trim())
+      savedReview.intendedBehavior !== intendedBehavior.trim() ||
+      (savedReview.stdin !== undefined && savedReview.stdin !== stdin))
 
-  async function reviewCode() {
-    if (requestInProgress.current) {
+  async function reviewCode(run = false) {
+    if (requestInProgress.current || (run && !allowRun)) {
       return
     }
 
     const submittedCode = drafts[language]
     const submittedLanguage = language
     const submittedBehavior = intendedBehavior.trim()
+    const submittedInput = stdin
 
     if (!submittedCode.trim()) {
       setError('Enter code to review.')
@@ -228,13 +247,14 @@ export default function Reviewer() {
     const timeout = window.setTimeout(() => controller.abort(), 210000)
 
     try {
-      const response = await fetch('/api/review', {
+      const response = await fetch(run ? '/api/review/run' : '/api/review', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           language: submittedLanguage,
           code: submittedCode,
           intended_behavior: submittedBehavior,
+          stdin: run ? submittedInput : '',
         }),
         signal: controller.signal,
       })
@@ -256,6 +276,7 @@ export default function Reviewer() {
       setSavedReview({
         code: submittedCode,
         intendedBehavior: submittedBehavior,
+        ...(run ? { stdin: submittedInput } : {}),
         result: data,
       })
     } catch (caught: unknown) {
@@ -270,6 +291,7 @@ export default function Reviewer() {
       window.clearTimeout(timeout)
       requestInProgress.current = false
       setReviewing(false)
+      if (run) setAllowRun(false)
     }
   }
 
@@ -279,7 +301,7 @@ export default function Reviewer() {
       <h1>Code Reviewer</h1>
 
       <p className="panel-description">
-        Analyze source code without executing it. Automated checks currently
+        Choose source-only analysis or explicitly run the program before reviewing it. Automated checks currently
         support Python; AI review supports all four languages.
       </p>
 
@@ -390,6 +412,17 @@ export default function Reviewer() {
           {reviewing ? 'Reviewing…' : 'Review code'}
         </button>
 
+        <section className="review-run-options">
+          <h2>Optional run before review</h2>
+          <label htmlFor="review-stdin">Standard input for this run</label>
+          <textarea id="review-stdin" value={stdin} disabled={reviewing} maxLength={10000} rows={4}
+            onChange={(event) => setStdin(event.target.value)} placeholder="Provide all input before running." />
+          <label className="attachment-consent"><input type="checkbox" checked={allowRun} disabled={reviewing}
+            onChange={(event) => setAllowRun(event.target.checked)} />Allow this program to run in the restricted local Docker runner when I click Run and review.</label>
+          <p className="panel-description">One run, five-second execution limit, compilation limit 15 seconds. Program networking is disabled. Results describe only this input; this is not a breakpoint debugger.</p>
+          <button type="button" className="secondary-button" disabled={reviewing || !allowRun || !drafts[language].trim()} onClick={() => void reviewCode(true)}>Run and review</button>
+        </section>
+
         {reviewing && (
           <p role="status" className="panel-description">
             Running checks and requesting local AI analysis.
@@ -414,11 +447,22 @@ export default function Reviewer() {
 
           {outdated && (
             <p role="status" style={{ color: 'var(--warning)' }}>
-              Code, language, or intended behavior has changed. These results
+              Code, language, intended behavior, or run input has changed. These results
               belong to the previous submission.
             </p>
           )}
 
+          {result.run_requested && <section className="panel">
+            <h2>Observed execution result</h2>
+            {result.execution ? <>
+              <p>Status: {result.execution.status} · Stage: {result.execution.stage} · Exit code: {result.execution.exit_code ?? 'unavailable'}</p>
+              <h3>Standard output</h3><pre className="attachment-preview">{result.execution.stdout || '(empty)'}</pre>
+              <h3>Standard error</h3><pre className="attachment-preview">{result.execution.stderr || '(empty)'}</pre>
+              {result.execution.compiler_output && <><h3>Compiler diagnostics</h3><pre className="attachment-preview">{result.execution.compiler_output}</pre></>}
+              {result.execution.output_limited && <p>Output reached the runner limit.</p>}
+            </> : <p>Execution was unavailable. See limitations below. Source checks may still have completed.</p>}
+            <p className="panel-description">Runner observations are shown separately from AI suggestions. Passing this run does not establish correctness for other inputs.</p>
+          </section>}
           <section className="panel">
             <h2>AI summary</h2>
             <p style={{ whiteSpace: 'pre-wrap', lineHeight: 1.8 }}>
@@ -511,7 +555,7 @@ export default function Reviewer() {
               ))}
             </ul>
 
-            <p>Program executed: {result.executed ? 'Yes' : 'No'}</p>
+            <p>Confirmed program execution: {result.executed ? 'Yes' : 'Not confirmed'}</p>
           </section>
         </div>
       )}

@@ -291,3 +291,9 @@ Importing reads and saves content only in this browser. It does not send anythin
 cd frontend
 node --experimental-strip-types --test tests/chatBackup.test.mjs tests/chatSessions.test.mjs tests/chatAttachments.test.mjs tests/voiceSession.test.mjs
 ```
+
+## Run and review
+
+Reviewer keeps source-only Review code as its default. To collect execution evidence, enter all standard input, check the run permission, and click Run and review. The same restricted Python/C/C++/Java runners and limits used by Compiler perform one run. Compilation errors, runtime output, errors, exit codes, and timeout/output limits are displayed separately from AI suggestions. The AI receives bounded diagnostic excerpts and the supplied input to explain observed failures.
+
+One successful run does not prove correctness. Compile failures do not count as program execution. If Docker is unavailable, source checks and AI analysis may still finish with a limitation; if AI fails, completed execution evidence is retained. This does not implement breakpoint debugging or automatic code fixing. Changing code, intended behavior, language, or execution input marks stored results as outdated.

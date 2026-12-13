@@ -33,7 +33,7 @@ from backend.project_service import (
     update_project,
 )
 from backend.readiness_service import ReadinessResult, get_readiness
-from backend.review_models import ReviewRequest, ReviewResult
+from backend.review_models import ReviewExecution, ReviewRequest, ReviewResult
 from backend.review_service import review_code
 from runner.java_runner import run_java
 from runner.native_runner import run_native
@@ -406,3 +406,29 @@ async def chat_models():
         return await list_chat_models()
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+@app.post("/api/review/run", response_model=ReviewResult)
+async def run_and_review(request: ReviewRequest):
+    if not request.code.strip():
+        raise HTTPException(status_code=422, detail="Please enter some code to review.")
+    if ai_lock.locked():
+        raise HTTPException(status_code=409, detail="The AI is busy. Try again shortly.")
+    async with ai_lock:
+        if not execution_lock.acquire(blocking=False):
+            raise HTTPException(status_code=409, detail="Another program or practice submission is running.")
+        execution = None
+        execution_error = ""
+        try:
+            if request.language == "python":
+                raw = await asyncio.to_thread(run_python, request.code, request.stdin)
+            elif request.language == "java":
+                raw = await asyncio.to_thread(run_java, request.code, request.stdin)
+            else:
+                raw = await asyncio.to_thread(run_native, request.language, request.code, request.stdin)
+            execution = ReviewExecution.model_validate(raw)
+        except RuntimeError as error:
+            execution_error = str(error)
+        finally:
+            execution_lock.release()
+        return await review_code(request, execution=execution, execution_error=execution_error, run_requested=True)
