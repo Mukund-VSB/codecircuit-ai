@@ -4,11 +4,12 @@ import './themes.css'
 import './index.css'
 import PreferencesProvider from './PreferencesProvider'
 import App from './App'
+import AccountGate from './AccountGate'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <PreferencesProvider>
+    <AccountGate><PreferencesProvider>
       <App />
-    </PreferencesProvider>
+    </PreferencesProvider></AccountGate>
   </StrictMode>,
 )

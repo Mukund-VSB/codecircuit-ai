@@ -1,3 +1,4 @@
+import { authHeaders } from './authClient'
 import type { Language } from './workspaceTypes'
 
 export type ProjectSummary = {
@@ -98,14 +99,15 @@ async function requestJson(
       cache: 'no-store',
       headers:
         body === undefined
-          ? undefined
-          : { 'Content-Type': 'application/json' },
+          ? authHeaders()
+          : { ...authHeaders(), 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     })
 
     const data: unknown = await response.json().catch(() => null)
 
+    if (response.status === 401) window.dispatchEvent(new Event('codecircuit-session-expired'))
     if (!response.ok) {
       throw new ProjectApiError(
         isObject(data) && typeof data.detail === 'string'

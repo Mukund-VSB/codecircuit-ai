@@ -1,3 +1,4 @@
+import { useStorageScope } from './accountContext'
 import { useCallback, useEffect, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 
@@ -57,10 +58,11 @@ function loadSnapshot<T>(
  * Writes begin after the user changes the state.
  */
 export function usePersistentState<T>(
-  key: string,
+  baseKey: string,
   initialValue: T,
   validate: (value: unknown) => value is T,
 ): [T, Dispatch<SetStateAction<T>>, string] {
+  const key = useStorageScope() + baseKey
   const [snapshot, setSnapshot] = useState<Snapshot<T>>(() =>
     loadSnapshot(key, initialValue, validate),
   )

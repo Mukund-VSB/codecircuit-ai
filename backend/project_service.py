@@ -31,6 +31,7 @@ def database():
     connection.row_factory = sqlite3.Row
 
     try:
+        connection.execute("BEGIN IMMEDIATE")
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS projects (
@@ -46,6 +47,10 @@ def database():
             """
         )
 
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(projects)")}
+        if "owner_id" not in columns:
+            connection.execute("ALTER TABLE projects ADD COLUMN owner_id TEXT")
+        connection.execute("CREATE INDEX IF NOT EXISTS projects_owner ON projects(owner_id)")
         with connection:
             yield connection
 
@@ -62,7 +67,7 @@ def utc_timestamp() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def create_project(request: ProjectCreate) -> ProjectDetail:
+def create_project(request: ProjectCreate, owner_id: str | None = None) -> ProjectDetail:
     project_id = str(uuid4())
     timestamp = utc_timestamp()
 
@@ -77,9 +82,10 @@ def create_project(request: ProjectCreate) -> ProjectDetail:
                 stdin,
                 version,
                 created_at,
-                updated_at
+                updated_at,
+                owner_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 project_id,
@@ -90,18 +96,19 @@ def create_project(request: ProjectCreate) -> ProjectDetail:
                 1,
                 timestamp,
                 timestamp,
+                owner_id,
             ),
         )
 
         row = connection.execute(
-            "SELECT * FROM projects WHERE id = ?",
-            (project_id,),
+            "SELECT * FROM projects WHERE id = ? AND owner_id IS ?",
+            (project_id, owner_id),
         ).fetchone()
 
         return ProjectDetail.model_validate(dict(row))
 
 
-def list_projects() -> list[ProjectSummary]:
+def list_projects(owner_id: str | None = None) -> list[ProjectSummary]:
     with database() as connection:
         rows = connection.execute(
             """
@@ -113,9 +120,10 @@ def list_projects() -> list[ProjectSummary]:
                 created_at,
                 updated_at
             FROM projects
+            WHERE owner_id IS ?
             ORDER BY updated_at DESC, id ASC
             LIMIT 100
-            """
+            """, (owner_id,),
         ).fetchall()
 
         return [
@@ -124,11 +132,11 @@ def list_projects() -> list[ProjectSummary]:
         ]
 
 
-def get_project(project_id: str) -> ProjectDetail | None:
+def get_project(project_id: str, owner_id: str | None = None) -> ProjectDetail | None:
     with database() as connection:
         row = connection.execute(
-            "SELECT * FROM projects WHERE id = ?",
-            (project_id,),
+            "SELECT * FROM projects WHERE id = ? AND owner_id IS ?",
+            (project_id, owner_id),
         ).fetchone()
 
         if row is None:
@@ -140,6 +148,7 @@ def get_project(project_id: str) -> ProjectDetail | None:
 def update_project(
     project_id: str,
     request: ProjectUpdate,
+    owner_id: str | None = None,
 ) -> ProjectDetail | None:
     with database() as connection:
         cursor = connection.execute(
@@ -152,7 +161,7 @@ def update_project(
                 stdin = ?,
                 version = version + 1,
                 updated_at = ?
-            WHERE id = ? AND version = ?
+            WHERE id = ? AND version = ? AND owner_id IS ?
             """,
             (
                 request.name,
@@ -162,13 +171,14 @@ def update_project(
                 utc_timestamp(),
                 project_id,
                 request.expected_version,
+                owner_id,
             ),
         )
 
         if cursor.rowcount == 0:
             existing = connection.execute(
-                "SELECT id FROM projects WHERE id = ?",
-                (project_id,),
+                "SELECT id FROM projects WHERE id = ? AND owner_id IS ?",
+                (project_id, owner_id),
             ).fetchone()
 
             if existing is None:
@@ -181,8 +191,8 @@ def update_project(
             )
 
         row = connection.execute(
-            "SELECT * FROM projects WHERE id = ?",
-            (project_id,),
+            "SELECT * FROM projects WHERE id = ? AND owner_id IS ?",
+            (project_id, owner_id),
         ).fetchone()
 
         return ProjectDetail.model_validate(dict(row))

@@ -115,3 +115,7 @@ Review reports describe the saved submission, not later editor changes. Full sou
 Authenticated users and ownership, admin-only practice publishing, question versioning, stronger public execution/upload isolation, rate limits, and deployment/provider choices with verified quotas. These do not block completion of the local portfolio release.
 
 Maintained as one integrated repository by [Mukund-VSB](https://github.com/Mukund-VSB).
+
+## Accounts work in progress
+
+The current branch adds local sign-in and private saved projects. See [account setup and existing project migration](docs/ACCOUNTS.md). The `v1.0.0` tag remains the earlier local release. Public multi-user deployment is not ready yet.

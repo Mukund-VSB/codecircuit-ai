@@ -1,3 +1,4 @@
+import { useStorageScope } from './accountContext'
 import { useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { isChatLibrary, isModel, migrateLegacyChat, newSession, updateChat } from './chatSessions'
@@ -24,7 +25,8 @@ function contextFor(messages: Message[], prompt: string): Message[] {
 }
 
 export default function PersonalAI({ active: visible = true }: { active?: boolean }) {
-  const [legacy] = useState(() => migrateLegacyChat((key) => window.localStorage.getItem(key), crypto.randomUUID()))
+  const scope = useStorageScope()
+  const [legacy] = useState(() => migrateLegacyChat((key) => window.localStorage.getItem(scope + key), crypto.randomUUID()))
   const [library, setLibrary, historyError] = usePersistentState<ChatLibrary>('codecircuit.chat.sessions.v1', legacy.library, isChatLibrary)
   const session = library.sessions.find((item) => item.id === library.activeId)!
   const messages = session.messages

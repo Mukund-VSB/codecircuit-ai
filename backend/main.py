@@ -4,8 +4,12 @@ from threading import Lock
 from typing import Literal
 from uuid import UUID
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel, Field
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.responses import JSONResponse
+from backend import auth_service as auth
 
 from backend.ai_service import GeneratedCode, generate_code
 from backend.chat_service import ChatRequest, ChatReply, chat_reply
@@ -287,9 +291,9 @@ def practice_submit(request: PracticeSubmission):
     "/api/projects",
     response_model=list[ProjectSummary],
 )
-def projects_list():
+def projects_list(account: auth.Account = Depends(auth.require_account)):
     try:
-        return list_projects()
+        return list_projects(account.id)
     except RuntimeError as error:
         logger.exception("Could not list projects")
         raise HTTPException(
@@ -303,9 +307,9 @@ def projects_list():
     response_model=ProjectDetail,
     status_code=201,
 )
-def projects_create(request: ProjectCreate):
+def projects_create(request: ProjectCreate, account: auth.Account = Depends(auth.require_account)):
     try:
-        return create_project(request)
+        return create_project(request, account.id)
     except RuntimeError as error:
         logger.exception("Could not create project")
         raise HTTPException(
@@ -318,9 +322,9 @@ def projects_create(request: ProjectCreate):
     "/api/projects/{project_id}",
     response_model=ProjectDetail,
 )
-def projects_get(project_id: UUID):
+def projects_get(project_id: UUID, account: auth.Account = Depends(auth.require_account)):
     try:
-        project = get_project(str(project_id))
+        project = get_project(str(project_id), account.id)
     except RuntimeError as error:
         logger.exception("Could not load project")
         raise HTTPException(
@@ -341,9 +345,9 @@ def projects_get(project_id: UUID):
     "/api/projects/{project_id}",
     response_model=ProjectDetail,
 )
-def projects_update(project_id: UUID, request: ProjectUpdate):
+def projects_update(project_id: UUID, request: ProjectUpdate, account: auth.Account = Depends(auth.require_account)):
     try:
-        project = update_project(str(project_id), request)
+        project = update_project(str(project_id), request, account.id)
 
     except ProjectConflictError as error:
         raise HTTPException(
@@ -445,3 +449,53 @@ def publish_local_question(request: QuestionCreate):
         raise HTTPException(status_code=422, detail=str(error)) from error
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+@app.exception_handler(RequestValidationError)
+async def safe_auth_validation(request: Request, error: RequestValidationError):
+    if request.url.path.startswith("/api/auth/"):
+        return JSONResponse(status_code=422, content={"detail": "Use a username of 3-32 letters, digits or underscores and a password of 12-128 characters. Extra fields are not accepted."})
+    return await request_validation_exception_handler(request, error)
+
+
+@app.middleware("http")
+async def private_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith(("/api/auth/", "/api/projects")):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def issue_session(response: Response, account: auth.Account, old_token: str | None):
+    token, csrf = auth.create_session(account, old_token)
+    # HTTP-only local development. HTTPS/Secure cookies are required before public deployment.
+    response.set_cookie(auth.COOKIE, token, httponly=True, samesite="strict", secure=False,
+                        max_age=auth.SESSION_SECONDS, path="/api")
+    return {"user": account.model_dump(), "csrf_token": csrf}
+
+
+@app.post("/api/auth/register", status_code=201)
+def register_account(body: auth.Credentials, request: Request, response: Response):
+    auth.check_origin(request)
+    auth.rate_limit(request.client.host if request.client else "local")
+    account = auth.create_account(body)
+    return issue_session(response, account, request.cookies.get(auth.COOKIE))
+
+
+@app.post("/api/auth/login")
+def login_account(body: auth.Credentials, request: Request, response: Response):
+    auth.check_origin(request)
+    auth.rate_limit(request.client.host if request.client else "local")
+    return issue_session(response, auth.authenticate(body), request.cookies.get(auth.COOKIE))
+
+
+@app.get("/api/auth/session")
+def current_account(request: Request):
+    account, csrf = auth.session_context(request)
+    return {"user": account.model_dump(), "csrf_token": csrf}
+
+
+@app.post("/api/auth/logout", status_code=204)
+def logout_account(request: Request, response: Response, account: auth.Account = Depends(auth.require_account)):
+    auth.revoke(request.cookies.get(auth.COOKIE))
+    response.delete_cookie(auth.COOKIE, path="/api", httponly=True, samesite="strict")
