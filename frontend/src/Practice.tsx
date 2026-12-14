@@ -538,7 +538,7 @@ export default function Practice({ libraryVersion = 0 }: { libraryVersion?: numb
 
       {loading && <p role="status">Loading question…</p>}
 
-      {[listError, questionError, submissionError]
+      {[listError, questionError]
         .filter(Boolean)
         .map((message, index) => (
           <p
@@ -635,7 +635,7 @@ export default function Practice({ libraryVersion = 0 }: { libraryVersion?: numb
               disabled={running}
               onClick={() => void submit('submit')}
             >
-              Submit solution
+              {running ? 'Evaluating…' : 'Submit solution'}
             </button>
           </div>
 
@@ -680,15 +680,23 @@ export default function Practice({ libraryVersion = 0 }: { libraryVersion?: numb
 
           {running && (
             <p role="status" className="panel-description">
-              Evaluating tests in separate containers. Compiled languages
+              Evaluating the requested tests. Compiled languages
               may take longer. Any previous completed result remains below.
             </p>
+          )}
+
+          {submissionError && (
+            <div role="alert" className="panel" style={{ marginTop: 24, color: 'var(--error)' }}>
+              <h2>Evaluation did not complete</h2>
+              <p>{submissionError}</p>
+              {currentResult && <p>The result below is from an earlier run. Your latest submission has no new result.</p>}
+            </div>
           )}
 
           {currentResult && (
             <section className="panel" style={{ marginTop: 24 }}>
               <h2 style={{ textTransform: 'capitalize' }}>
-                {labelVerdict(currentResult.result.verdict)}
+                {submissionError || running ? 'Previous result: ' : ''}{labelVerdict(currentResult.result.verdict)}
               </h2>
 
               <p role="status">
