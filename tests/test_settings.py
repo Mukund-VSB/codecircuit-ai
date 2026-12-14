@@ -43,3 +43,9 @@ with patch('backend.main.auth.create_session', return_value=('dummy-session','du
         env={**os.environ,'CODECIRCUIT_ENV':'production','CODECIRCUIT_ORIGINS':'https://demo.example','CODECIRCUIT_SERVE_FRONTEND':'1','DATABASE_URL':'postgresql://test@db.example/test?sslmode=require'}
         result=subprocess.run([sys.executable,'-c',code],cwd=root,env=env,capture_output=True,text=True,timeout=30)
         self.assertEqual(result.returncode,0,result.stderr)
+
+    def test_render_uses_its_assigned_url_without_guessing_a_hostname(self):
+        env={'CODECIRCUIT_ENV':'production','RENDER_EXTERNAL_URL':'https://assigned-service.onrender.com/','DATABASE_URL':'postgresql://test@db.example/app?sslmode=require'}
+        self.assertEqual(load_settings(env).origins,frozenset({'https://assigned-service.onrender.com'}))
+        with self.assertRaises(ValueError): load_settings({**env,'RENDER_EXTERNAL_URL':'http://assigned-service.onrender.com'})
+        self.assertEqual(load_settings({**env,'CODECIRCUIT_ORIGINS':'https://custom.example'}).origins,frozenset({'https://custom.example'}))

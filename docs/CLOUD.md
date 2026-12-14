@@ -49,3 +49,5 @@ For real PostgreSQL integration tests, Docker is used only as a temporary develo
 ```
 
 The script downloads PostgreSQL, starts a temporary database bound only to loopback with a random test password, runs isolated-schema tests, and removes the exact test container and its data afterward. Existing project databases are untouched. Production database migration/import is a separate deliberate operation; old SQLite files are not automatically uploaded.
+
+On Render, `CODECIRCUIT_ORIGINS` may be omitted: production uses Render's assigned `RENDER_EXTERNAL_URL` as the exact HTTPS origin. An explicit `CODECIRCUIT_ORIGINS` overrides this for a custom domain. Do not guess an onrender.com hostname before the service has been assigned one.

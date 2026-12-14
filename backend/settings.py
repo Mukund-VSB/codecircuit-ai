@@ -14,7 +14,9 @@ def load_settings(environment=None):
     mode = env.get('CODECIRCUIT_ENV', 'local')
     if mode not in {'local', 'production'}: raise ValueError('CODECIRCUIT_ENV must be local or production.')
     production = mode == 'production'
-    configured = env.get('CODECIRCUIT_ORIGINS', '')
+    configured = env.get('CODECIRCUIT_ORIGINS', '').strip()
+    if production and not configured:
+        configured = env.get('RENDER_EXTERNAL_URL', '').strip().rstrip('/')
     origins = set(item.strip() for item in configured.split(',') if item.strip())
     for origin in origins:
         value = urlsplit(origin)
