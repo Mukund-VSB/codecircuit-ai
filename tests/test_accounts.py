@@ -46,9 +46,9 @@ class AccountTests(unittest.TestCase):
         self.assertEqual(self.a.post('/api/auth/logout',json={},headers=self.headers).status_code,403)
         self.assertEqual(self.a.post('/api/auth/logout',json={},headers={**headers,'Origin':'https://foreign.example'}).status_code,403)
         with auth.database() as db:
-            stored = db.execute('SELECT token_hash FROM sessions').fetchone()[0]
+            stored = db.execute('SELECT token_hash FROM sessions').fetchone()['token_hash']
             self.assertNotEqual(stored,token)
-            self.assertTrue(db.execute('SELECT password_hash FROM users').fetchone()[0].startswith('scrypt$'))
+            self.assertTrue(db.execute('SELECT password_hash FROM users').fetchone()['password_hash'].startswith('scrypt$'))
         self.assertEqual(self.a.post('/api/auth/logout',json={},headers=headers).status_code,204)
         self.b.cookies.set(auth.COOKIE,token)
         self.assertEqual(self.b.get('/api/auth/session').status_code,401)

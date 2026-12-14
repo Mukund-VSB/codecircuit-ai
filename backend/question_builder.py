@@ -1,5 +1,5 @@
+from backend import storage
 import json
-import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
@@ -56,17 +56,11 @@ class QuestionConflictError(Exception):
 
 @contextmanager
 def database():
-    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(str(DATABASE_PATH), timeout=5)
-    connection.row_factory = sqlite3.Row
     try:
-        connection.execute("CREATE TABLE IF NOT EXISTS authored_questions (id TEXT PRIMARY KEY, body TEXT NOT NULL)")
-        with connection:
+        with storage.database(DATABASE_PATH, 'CREATE TABLE IF NOT EXISTS authored_questions (id TEXT PRIMARY KEY, body TEXT NOT NULL)', 41003) as connection:
             yield connection
-    except sqlite3.Error as error:
-        raise RuntimeError("The local practice database is unavailable.") from error
-    finally:
-        connection.close()
+    except storage.DATABASE_ERRORS:
+        raise RuntimeError('The practice database is unavailable.') from None
 
 
 def public_question(question_id: str, value: QuestionCreate) -> PracticeQuestion:
@@ -80,13 +74,12 @@ def create_question(value: QuestionCreate) -> PracticeQuestion:
     question_id = "custom-" + str(value.request_id)
     body = json.dumps(value.model_dump(mode="json"), sort_keys=True)
     with database() as connection:
-        connection.execute("BEGIN IMMEDIATE")
         existing = connection.execute("SELECT body FROM authored_questions WHERE id = ?", (question_id,)).fetchone()
         if existing:
             if existing["body"] != body:
                 raise QuestionConflictError("This publish request already exists with different contents. Preview again to create a new question.")
             return public_question(question_id, value)
-        if connection.execute("SELECT COUNT(*) FROM authored_questions").fetchone()[0] >= 100:
+        if connection.execute("SELECT COUNT(*) AS count FROM authored_questions").fetchone()["count"] >= 100:
             raise ValueError("The local question limit of 100 has been reached.")
         connection.execute("INSERT INTO authored_questions (id, body) VALUES (?, ?)", (question_id, body))
     return public_question(question_id, value)
@@ -100,7 +93,7 @@ def get_authored(question_id: str) -> QuestionCreate | None:
 
 def list_authored() -> list[QuestionSummary]:
     with database() as connection:
-        rows = connection.execute("SELECT id, body FROM authored_questions ORDER BY rowid DESC LIMIT 100").fetchall()
+        rows = connection.execute("SELECT id, body FROM authored_questions ORDER BY id DESC LIMIT 100").fetchall()
     result = []
     for row in rows:
         question = QuestionCreate.model_validate_json(row["body"])

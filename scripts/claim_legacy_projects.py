@@ -5,12 +5,13 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from backend import auth_service as auth, project_service as projects
+from backend import auth_service as auth, project_service as projects, storage
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('username')
 parser.add_argument('--confirm', action='store_true', help='Back up and assign all unowned projects to this account.')
 args = parser.parse_args()
+if storage.DATABASE_URL: parser.error('This legacy assignment command is local SQLite only. Cloud import must be performed explicitly.')
 with auth.database() as db:
     user = db.execute('SELECT id, username FROM users WHERE username=?', (args.username.lower(),)).fetchone()
 if not user:

@@ -18,7 +18,7 @@ Repeat with `--confirm` to create a consistent database backup in `runtime/backu
 
 ## Deployment status
 
-This is a local development foundation, not a public multi-user release. Practice publishing now requires the admin role; evaluated attempts are private to their owner. All application tool APIs now require sign-in, including AI, execution, PDF extraction, model discovery and readiness checks. The health endpoint remains public. Before deployment, require HTTPS/Secure cookies, deployment-specific allowed origins, service-wide access controls and limits, and backup/recovery operations. Do not expose this development server publicly.
+This is a local development foundation, not a public multi-user release. Practice publishing now requires the admin role; evaluated attempts are private to their owner. All application tool APIs now require sign-in, including AI, execution, PDF extraction, model discovery and readiness checks. The health endpoint remains public. Production settings now enforce HTTPS origins, Secure cookies and encrypted PostgreSQL storage. Before deployment, finish hosted AI/execution providers, service quotas, and backup/recovery operations. Do not expose this development server publicly.
 
 Accounts and project databases and backups are stored under ignored `runtime/`. They must not be committed to Git.
 

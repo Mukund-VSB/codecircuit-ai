@@ -1,3 +1,8 @@
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from urllib.parse import urlsplit
+from backend.settings import settings
 from backend.attempt_service import save_attempt, list_attempts
 import asyncio
 import logging
@@ -54,6 +59,9 @@ pdf_lock = asyncio.Lock()
 
 app = FastAPI(
     dependencies=[Depends(auth.require_application_account)],
+    docs_url=None if settings.production else "/docs",
+    redoc_url=None if settings.production else "/redoc",
+    openapi_url=None if settings.production else "/openapi.json",
     title="CodeCircuit.AI API",
     description="Local backend for the coding workspace.",
     version="1.0.0",
@@ -472,8 +480,8 @@ async def private_cache_headers(request: Request, call_next):
 
 def issue_session(response: Response, account: auth.Account, old_token: str | None):
     token, csrf = auth.create_session(account, old_token)
-    # HTTP-only local development. HTTPS/Secure cookies are required before public deployment.
-    response.set_cookie(auth.COOKIE, token, httponly=True, samesite="strict", secure=False,
+    # Secure cookies are mandatory in production; HTTP is supported only for local development.
+    response.set_cookie(auth.COOKIE, token, httponly=True, samesite="strict", secure=settings.production,
                         max_age=auth.SESSION_SECONDS, path="/api")
     return {"user": account.model_dump(), "csrf_token": csrf}
 
@@ -502,7 +510,7 @@ def current_account(request: Request):
 @app.post("/api/auth/logout", status_code=204)
 def logout_account(request: Request, response: Response, account: auth.Account = Depends(auth.require_account)):
     auth.revoke(request.cookies.get(auth.COOKIE))
-    response.delete_cookie(auth.COOKIE, path="/api", httponly=True, samesite="strict")
+    response.delete_cookie(auth.COOKIE, path="/api", httponly=True, samesite="strict", secure=settings.production)
 
 
 @app.get('/api/practice/attempts')
@@ -511,3 +519,13 @@ def practice_attempts(account: auth.Account = Depends(auth.require_account)):
         return list_attempts(account.id)
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+if settings.production:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=sorted({urlsplit(origin).hostname for origin in settings.origins}))
+
+if settings.serve_frontend:
+    frontend_dist = Path(__file__).resolve().parent.parent / 'frontend' / 'dist'
+    if not (frontend_dist / 'index.html').is_file():
+        raise RuntimeError('Build the frontend before enabling CODECIRCUIT_SERVE_FRONTEND.')
+    app.mount('/', StaticFiles(directory=str(frontend_dist), html=True), name='website')

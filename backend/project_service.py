@@ -1,4 +1,4 @@
-import sqlite3
+from backend import storage
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,45 +22,23 @@ class ProjectConflictError(Exception):
 
 @contextmanager
 def database():
-    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-    connection = sqlite3.connect(
-        str(DATABASE_PATH),
-        timeout=5,
-    )
-    connection.row_factory = sqlite3.Row
-
-    try:
-        connection.execute("BEGIN IMMEDIATE")
-        connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS projects (
-                id TEXT PRIMARY KEY,
-                name TEXT NOT NULL,
-                language TEXT NOT NULL,
-                code TEXT NOT NULL,
-                stdin TEXT NOT NULL,
-                version INTEGER NOT NULL,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            )
-            """
+    schema = """
+        CREATE TABLE IF NOT EXISTS projects (
+            id TEXT PRIMARY KEY, name TEXT NOT NULL, language TEXT NOT NULL,
+            code TEXT NOT NULL, stdin TEXT NOT NULL, version INTEGER NOT NULL,
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL, owner_id TEXT
         )
-
-        columns = {row["name"] for row in connection.execute("PRAGMA table_info(projects)")}
-        if "owner_id" not in columns:
-            connection.execute("ALTER TABLE projects ADD COLUMN owner_id TEXT")
-        connection.execute("CREATE INDEX IF NOT EXISTS projects_owner ON projects(owner_id)")
-        with connection:
+    """
+    try:
+        with storage.database(DATABASE_PATH, schema, 41002) as connection:
+            if not storage.DATABASE_URL:
+                columns = {row['name'] for row in connection.execute('PRAGMA table_info(projects)')}
+                if 'owner_id' not in columns:
+                    connection.execute('ALTER TABLE projects ADD COLUMN owner_id TEXT')
+            connection.execute('CREATE INDEX IF NOT EXISTS projects_owner ON projects(owner_id)')
             yield connection
-
-    except sqlite3.Error as error:
-        raise RuntimeError(
-            "The project database could not complete the request."
-        ) from error
-
-    finally:
-        connection.close()
+    except storage.DATABASE_ERRORS:
+        raise RuntimeError('The project database could not complete the request.') from None
 
 
 def utc_timestamp() -> str:

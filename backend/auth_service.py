@@ -1,7 +1,8 @@
+from backend.settings import settings
+from backend import storage
 import hashlib
 import hmac
 import secrets
-import sqlite3
 import threading
 import time
 from contextlib import contextmanager
@@ -15,7 +16,7 @@ DATABASE_PATH = Path(__file__).resolve().parent.parent / "runtime" / "accounts.s
 COOKIE = "codecircuit_session"
 SESSION_SECONDS = 8 * 60 * 60
 KDF_LIMIT = threading.BoundedSemaphore(2)
-ALLOWED_ORIGINS = {"http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:8000", "http://localhost:8000"}
+ALLOWED_ORIGINS = settings.origins
 
 
 class Credentials(BaseModel):
@@ -44,29 +45,16 @@ class Account(BaseModel):
 
 @contextmanager
 def database():
-    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(str(DATABASE_PATH), timeout=5)
-    connection.row_factory = sqlite3.Row
+    schema = """
+        CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user');
+        CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, csrf TEXT NOT NULL, expires_at BIGINT NOT NULL);
+        CREATE TABLE IF NOT EXISTS auth_attempts (address TEXT PRIMARY KEY, window_start BIGINT NOT NULL, attempts INTEGER NOT NULL)
+    """
     try:
-        connection.executescript("""
-            CREATE TABLE IF NOT EXISTS users (
-                id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE,
-                password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user'
-            );
-            CREATE TABLE IF NOT EXISTS sessions (
-                token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL,
-                csrf TEXT NOT NULL, expires_at INTEGER NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS auth_attempts (
-                address TEXT PRIMARY KEY, window_start INTEGER NOT NULL, attempts INTEGER NOT NULL
-            );
-        """)
-        with connection:
+        with storage.database(DATABASE_PATH, schema, 41001) as connection:
             yield connection
-    except sqlite3.Error as error:
-        raise HTTPException(status_code=503, detail="Account storage is unavailable.") from error
-    finally:
-        connection.close()
+    except storage.DATABASE_ERRORS:
+        raise HTTPException(status_code=503, detail="Account storage is unavailable.") from None
 
 
 def check_origin(request: Request):
@@ -80,14 +68,14 @@ def check_origin(request: Request):
 def rate_limit(address: str):
     now = int(time.time())
     with database() as connection:
-        connection.execute("BEGIN IMMEDIATE")
+
         row = connection.execute("SELECT * FROM auth_attempts WHERE address = ?", (address,)).fetchone()
         if row and now - row["window_start"] < 900:
             if row["attempts"] >= 20:
                 raise HTTPException(status_code=429, detail="Too many account attempts. Try again in 15 minutes.", headers={"Retry-After": "900"})
             connection.execute("UPDATE auth_attempts SET attempts = attempts + 1 WHERE address = ?", (address,))
         else:
-            connection.execute("INSERT OR REPLACE INTO auth_attempts VALUES (?, ?, 1)", (address, now))
+            connection.execute("INSERT INTO auth_attempts (address, window_start, attempts) VALUES (?, ?, 1) ON CONFLICT(address) DO UPDATE SET window_start=excluded.window_start, attempts=1", (address, now))
         connection.execute("DELETE FROM auth_attempts WHERE window_start < ?", (now - 86400,))
 
 
@@ -109,7 +97,7 @@ def create_account(credentials: Credentials) -> Account:
             raise HTTPException(status_code=409, detail="This username is already taken.")
         try:
             connection.execute("INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, ?, 'user')", (account.id, account.username, password_hash))
-        except sqlite3.IntegrityError as error:
+        except storage.INTEGRITY_ERRORS as error:
             raise HTTPException(status_code=409, detail="This username is already taken.") from error
     return account
 
