@@ -23,7 +23,7 @@ The sample file is a reference only; the application reads environment variables
 
 ## Remaining cloud work
 
-AI can now use Google Gemini instead of local Ollama. Execution can now use Wandbox without a separate account or API key. Cloud account/data migration and a verified Render deployment are still pending. No cloud service has been created by these changes. No real database URL, API credentials or user data were sent to a cloud service during development.
+AI can now use Google Gemini instead of local Ollama. Execution can now use Wandbox without a separate account or API key. Migration tooling is available; each deployment must import or create its own accounts and verify the live Render service. No cloud service has been created by these changes. No real database URL, API credentials or user data were sent to a cloud service during development.
 
 Candidate providers:
 
@@ -99,3 +99,17 @@ python -m uvicorn backend.main:app --host 0.0.0.0 --port $PORT --workers 1
 ```
 
 Keep one worker because the execution and AI busy locks are process-local. Set CODECIRCUIT_ENV=production, CODECIRCUIT_SERVE_FRONTEND=1, the private DATABASE_URL and GEMINI_API_KEY, AI_PROVIDER=gemini, GEMINI_MODEL=gemini-3.1-flash-lite, and EXECUTION_PROVIDER=wandbox. Do not create Render's expiring free Postgres database; use the prepared Neon database.
+
+## One-time local-to-Neon import
+
+With the private DATABASE_URL in `.env.cloud`, preview the transfer:
+
+```
+.venv\Scripts\python.exe scripts/migrate_to_neon.py
+```
+
+The preview makes consistent SQLite backups under ignored `runtime/backups/`, verifies record ownership and password-hash format, and checks the encrypted Neon destination is empty. It does not upload records. Repeat with `--confirm` to import accounts, named projects and available practice-attempt history in a single verified transaction.
+
+Existing IDs, password hashes, roles, project versions and ownership are preserved. Plaintext passwords are never read or printed. Active sessions, authentication-attempt counters and authored practice questions are not transferred. The local databases remain untouched. Browser drafts/chats are not server records and are not uploaded by this utility; a new website address has separate browser storage. Save important drafts to projects or use conversation export/import when moving between addresses.
+
+The utility refuses to overwrite a nonempty cloud destination. A failed transaction rolls back all imported records. The command does not enable or charge a paid plan. If local DNS fails, it can resolve the public database hostname through Google's DNS-over-HTTPS endpoint for this connection only, retaining the TLS hostname and without modifying system network settings. PostgreSQL integration tests use a separate temporary database and do not contact the live Neon project.

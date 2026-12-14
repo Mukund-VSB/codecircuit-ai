@@ -120,4 +120,4 @@ Maintained as one integrated repository by [Mukund-VSB](https://github.com/Mukun
 
 The current branch adds local sign-in and private saved projects. See [account setup and existing project migration](docs/ACCOUNTS.md). The `v1.0.0` tag remains the earlier local release. Public multi-user deployment is not ready yet.
 
-Cloud adaptation is in progress; see [cloud storage and deployment settings](docs/CLOUD.md). Gemini cloud AI and no-key Wandbox hosted execution are connected. Cloud account/data migration and verified deployment are still pending.
+Cloud adaptation is in progress; see [cloud storage and deployment settings](docs/CLOUD.md). Gemini cloud AI and no-key Wandbox hosted execution are connected. Backup-first cloud migration tooling is available; live deployment verification is still pending.
