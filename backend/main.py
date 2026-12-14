@@ -1,3 +1,4 @@
+from backend.attempt_service import save_attempt, list_attempts
 import asyncio
 import logging
 from threading import Lock
@@ -239,7 +240,7 @@ def practice_question(question_id: str):
     "/api/practice/submit",
     response_model=PracticeResult,
 )
-def practice_submit(request: PracticeSubmission):
+def practice_submit(request: PracticeSubmission, account: auth.Account = Depends(auth.require_account)):
     question = get_question(request.question_id)
 
     if question is None:
@@ -267,7 +268,9 @@ def practice_submit(request: PracticeSubmission):
         )
 
     try:
-        return evaluate_submission(request)
+        result = evaluate_submission(request)
+        save_attempt(account.id, result)
+        return result
 
     except RuntimeError as error:
         logger.exception("Practice execution failed")
@@ -440,7 +443,7 @@ async def run_and_review(request: ReviewRequest):
 
 
 @app.post("/api/practice/questions", response_model=PracticeQuestion, status_code=201)
-def publish_local_question(request: QuestionCreate):
+def publish_local_question(request: QuestionCreate, account: auth.Account = Depends(auth.require_admin)):
     try:
         return create_question(request)
     except QuestionConflictError as error:
@@ -461,7 +464,7 @@ async def safe_auth_validation(request: Request, error: RequestValidationError):
 @app.middleware("http")
 async def private_cache_headers(request: Request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith(("/api/auth/", "/api/projects")):
+    if request.url.path.startswith(("/api/auth/", "/api/projects", "/api/practice/attempts")):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -499,3 +502,11 @@ def current_account(request: Request):
 def logout_account(request: Request, response: Response, account: auth.Account = Depends(auth.require_account)):
     auth.revoke(request.cookies.get(auth.COOKIE))
     response.delete_cookie(auth.COOKIE, path="/api", httponly=True, samesite="strict")
+
+
+@app.get('/api/practice/attempts')
+def practice_attempts(account: auth.Account = Depends(auth.require_account)):
+    try:
+        return list_attempts(account.id)
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error

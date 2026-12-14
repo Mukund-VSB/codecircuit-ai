@@ -18,6 +18,18 @@ Repeat with `--confirm` to create a consistent database backup in `runtime/backu
 
 ## Deployment status
 
-This is a local development foundation, not a public multi-user release. Other tool APIs and question publishing still require authorization work. Admin publishing and user attempt ownership are next. Before deployment, require HTTPS/Secure cookies, deployment-specific allowed origins, service-wide access controls and limits, and backup/recovery operations. Do not expose this development server publicly.
+This is a local development foundation, not a public multi-user release. Practice publishing now requires the admin role; evaluated attempts are private to their owner. Other tool APIs still require authorization work. Before deployment, require HTTPS/Secure cookies, deployment-specific allowed origins, service-wide access controls and limits, and backup/recovery operations. Do not expose this development server publicly.
 
 Accounts and project databases and backups are stored under ignored `runtime/`. They must not be committed to Git.
+
+## Administrator publishing and attempts
+
+The Question Builder is visible only to administrators, and the publishing endpoint enforces that role independently of the interface. Registration never grants it. A person with local machine access can explicitly preview a role change:
+
+```powershell
+.venv\Scripts\python.exe scripts/set_account_role.py YOUR_USERNAME admin
+```
+
+Repeat with `--confirm` to apply. Existing sessions for that account are revoked; sign in again. Use `user` instead of `admin` to remove administrator access.
+
+Practice submissions and sample runs require sign-in. Every completed evaluation is stored under that account and the Practice screen shows the newest 100 results. Runner infrastructure failures are not recorded as student failures. History contains verdicts and test numbers, not submitted code, hidden inputs or expected outputs. It does not automatically rerun on refresh. An interrupted network request can have completed; refresh history before resubmitting.

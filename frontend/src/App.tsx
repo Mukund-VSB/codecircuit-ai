@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { AccountContext } from './accountContext'
 import { lazy, Suspense, useRef, useState } from 'react'
 import ServiceReadiness from './ServiceReadiness'
 import RecentProjects from './RecentProjects'
@@ -70,6 +72,8 @@ const pages: Page[] = [
 ]
 
 function App() {
+  const account = useContext(AccountContext)
+  const isAdmin = account?.user.role === 'admin'
   const [page, setPage] = useState<Page>('Home')
   const [compilerOpened, setCompilerOpened] = useState(false)
   const [writerOpened, setWriterOpened] = useState(false)
@@ -182,7 +186,7 @@ function App() {
         <p className="nav-label">WORKSPACE</p>
 
         <nav aria-label="Main navigation">
-          {pages.map((item) => (
+          {pages.filter(item => item !== 'Question Builder' || isAdmin).map((item) => (
             <button
               key={item}
               type="button"
@@ -367,7 +371,7 @@ function App() {
           </div>
         )}
 
-        {builderOpened && <div hidden={page !== 'Question Builder'}>
+        {builderOpened && isAdmin && <div hidden={page !== 'Question Builder'}>
           <Suspense fallback={<p role="status">Loading question builder...</p>}>
             <QuestionBuilder onPublished={() => setQuestionLibraryVersion((value) => value + 1)} />
           </Suspense>

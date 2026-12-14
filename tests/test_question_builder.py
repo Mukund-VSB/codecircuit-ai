@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from backend import question_builder as store
 from backend.main import app
+from backend import auth_service as auth
 from backend.practice_questions import get_question, get_tests, list_questions
 from backend.practice_models import PracticeSubmission
 from backend.practice_service import evaluate_submission
@@ -78,6 +79,10 @@ class QuestionBuilderTests(unittest.TestCase):
 
 
 class QuestionBuilderApiTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        app.dependency_overrides[auth.require_admin] = lambda: auth.Account(id='test-admin', username='test_admin', role='admin')
+        self.addCleanup(app.dependency_overrides.pop, auth.require_admin)
+
     async def test_publish_route_returns_public_question_and_duplicate_retries_match(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(store, "DATABASE_PATH", Path(folder) / "practice.sqlite3"):
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:

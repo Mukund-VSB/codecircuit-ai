@@ -169,3 +169,10 @@ def require_account(request: Request) -> Account:
         if not hmac.compare_digest(supplied, csrf):
             raise HTTPException(status_code=403, detail="The session security token is missing or invalid. Refresh and retry.")
     return account
+
+
+def require_admin(request: Request) -> Account:
+    account = require_account(request)
+    if account.role != 'admin':
+        raise HTTPException(status_code=403, detail='Only an administrator can publish practice questions.')
+    return account

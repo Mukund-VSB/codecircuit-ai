@@ -4,13 +4,15 @@ from pathlib import Path
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 from backend.main import app
-from backend import auth_service as auth, project_service as projects
+from backend import auth_service as auth, project_service as projects, attempt_service as attempts, question_builder as questions
+from backend.practice_models import PracticeResult
+from test_question_builder import payload
 from backend.project_models import ProjectCreate
 
 class AccountTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.patches = [patch.object(auth, 'DATABASE_PATH', Path(self.tmp.name)/'accounts.db'), patch.object(projects, 'DATABASE_PATH', Path(self.tmp.name)/'projects.db')]
+        self.patches = [patch.object(attempts, 'DATABASE_PATH', Path(self.tmp.name)/'attempts.db'), patch.object(questions, 'DATABASE_PATH', Path(self.tmp.name)/'questions.db'), patch.object(auth, 'DATABASE_PATH', Path(self.tmp.name)/'accounts.db'), patch.object(projects, 'DATABASE_PATH', Path(self.tmp.name)/'projects.db')]
         for item in self.patches: item.start()
         self.a = TestClient(app)
         self.b = TestClient(app)
@@ -68,3 +70,35 @@ class AccountTests(unittest.TestCase):
         for _ in range(20): auth.rate_limit('test-address')
         with self.assertRaises(Exception) as error: auth.rate_limit('test-address')
         self.assertEqual(error.exception.status_code,429)
+
+    def test_admin_publishing(self):
+        self.assertEqual(self.a.post('/api/practice/questions', json=payload(), headers=self.headers).status_code,401)
+        headers=self.signup(self.a,'publisher')
+        self.assertEqual(self.a.post('/api/practice/questions', json=payload(), headers=headers).status_code,403)
+        with auth.database() as db: db.execute("UPDATE users SET role='admin' WHERE username='publisher'")
+        response=self.a.post('/api/practice/questions', json=payload(), headers=headers)
+        self.assertEqual(response.status_code,201,response.text)
+        self.assertNotIn('hidden_tests',response.text)
+        self.assertNotIn('private-marker',response.text)
+        self.assertEqual(self.a.post('/api/practice/questions',json=payload(),headers=self.headers).status_code,403)
+        with auth.database() as db: db.execute("UPDATE users SET role='user' WHERE username='publisher'")
+        self.assertEqual(self.a.post('/api/practice/questions',json=payload(),headers=headers).status_code,403)
+
+    def test_attempt_history_is_private_and_contains_no_source(self):
+        self.assertEqual(self.a.get('/api/practice/attempts').status_code,401)
+        ah=self.signup(self.a,'alice'); self.signup(self.b,'bob')
+        result=PracticeResult(question_id='sum-two',language='python',mode='submit',verdict='accepted',passed_tests=5,total_tests=5,passed_percentage=100,tests=[],feedback='Passed configured tests.')
+        request={'question_id':'sum-two','language':'python','mode':'submit','code':'secret_source_marker'}
+        with patch('backend.main.evaluate_submission',return_value=result):
+            response=self.a.post('/api/practice/submit',json=request,headers=ah)
+        self.assertEqual(response.status_code,200,response.text)
+        history=self.a.get('/api/practice/attempts')
+        self.assertEqual(len(history.json()),1)
+        self.assertEqual(history.json()[0]['result']['verdict'],'accepted')
+        self.assertNotIn('secret_source_marker',history.text)
+        self.assertNotIn('expected_output',history.text)
+        self.assertEqual(self.b.get('/api/practice/attempts').json(),[])
+        self.assertEqual(history.headers['cache-control'],'no-store')
+        with patch('backend.main.evaluate_submission',side_effect=RuntimeError('runner unavailable')):
+            self.assertEqual(self.a.post('/api/practice/submit',json=request,headers=ah).status_code,503)
+        self.assertEqual(len(self.a.get('/api/practice/attempts').json()),1)

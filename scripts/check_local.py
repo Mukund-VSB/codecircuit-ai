@@ -1,5 +1,6 @@
-"""Non-destructive checks against a running local installation. No saved projects are changed."""
+"""Local installation checks. Signed-in practice checks save attempts; projects are unchanged."""
 import argparse
+import getpass
 from pathlib import Path
 import sys
 
@@ -9,6 +10,7 @@ import httpx
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ai", action="store_true", help="Also make two local AI requests (may take several minutes).")
+    parser.add_argument("--username", help="Sign in to run practice checks; password is prompted privately.")
     options = parser.parse_args()
     failures = []
     def check(label, action):
@@ -22,6 +24,10 @@ def main():
         if not condition:
             raise AssertionError(message)
     with httpx.Client(base_url="http://127.0.0.1:8000", timeout=190, trust_env=False) as client:
+        if options.username:
+            login = client.post('/api/auth/login', json={'username': options.username, 'password': getpass.getpass('Password: ')}, headers={'X-CodeCircuit-Client': '1'})
+            login.raise_for_status()
+            client.headers.update({'X-CodeCircuit-Client': '1', 'X-CSRF-Token': login.json()['csrf_token']})
         def request(method, path, **kwargs):
             response = client.request(method, path, **kwargs)
             response.raise_for_status()
@@ -62,8 +68,11 @@ def main():
             result = request("POST", "/api/practice/submit", json={"question_id": "sum-two", "language": "python", "code": code, "mode": "submit"})
             require(result["verdict"] == ("accepted" if correct else "wrong_answer"), "Unexpected practice verdict.")
             require(result["passed_percentage"] == (100 if correct else 20), "Unexpected test pass percentage.")
-        check("Correct practice submission", lambda: practice(True))
-        check("Incorrect practice submission", lambda: practice(False))
+        if options.username:
+            check("Correct practice submission", lambda: practice(True))
+            check("Incorrect practice submission", lambda: practice(False))
+        else:
+            print('SKIP  Practice evaluation: use --username to sign in. Evaluated attempts are saved to that account.')
         def pdf():
             data = (Path(__file__).resolve().parent.parent / "frontend/tests/attachment-demo.pdf").read_bytes()
             result = request("POST", "/api/documents/pdf", content=data, headers={"Content-Type": "application/pdf"})

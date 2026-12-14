@@ -1,3 +1,5 @@
+import AttemptHistory from './AttemptHistory'
+import { authHeaders } from './authClient'
 import { useEffect, useRef, useState } from 'react'
 import Editor from './CodeEditor'
 import { usePersistentState } from './usePersistentState'
@@ -435,7 +437,7 @@ export default function Practice({ libraryVersion = 0 }: { libraryVersion?: numb
     try {
       const response = await fetch('/api/practice/submit', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({
           question_id: submittedQuestion,
           language: submittedLanguage,
@@ -457,6 +459,7 @@ export default function Practice({ libraryVersion = 0 }: { libraryVersion?: numb
       }
 
       setSavedResult({ code: submittedCode, result: data })
+      window.dispatchEvent(new Event('codecircuit-attempt-saved'))
     } catch (caught: unknown) {
       setSubmissionError(
         controller.signal.aborted
@@ -729,6 +732,7 @@ export default function Practice({ libraryVersion = 0 }: { libraryVersion?: numb
           </p>
         </>
       )}
+      <AttemptHistory />
     </section>
   )
 }
