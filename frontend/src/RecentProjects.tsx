@@ -1,3 +1,4 @@
+import { formatDateTime } from './dateFormat.ts'
 import { useEffect, useRef, useState } from 'react'
 import { getProject, listProjects } from './projectApi'
 import type { ProjectSummary } from './projectApi'
@@ -209,7 +210,7 @@ export default function RecentProjects({
             <p className="panel-description">
               {languageLabels[project.language]} · Version {project.version}
               <br />
-              Updated: {new Date(project.updated_at).toLocaleString()}
+              Updated: {formatDateTime(project.updated_at)}
             </p>
 
             <div

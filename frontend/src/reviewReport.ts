@@ -1,3 +1,4 @@
+import { formatDateTime } from './dateFormat.ts'
 import type { Language } from './workspaceTypes'
 
 export type Severity = 'high' | 'medium' | 'low'
@@ -63,8 +64,8 @@ export function reviewReportText(report: ReviewReport): string {
   const result = report.result
   const lines = [
     'CodeCircuit.AI - Code Review Report', '==================================',
-    `Language: ${report.language}`, `Exported at: ${report.exported_at}`,
-    `Review completed at: ${report.reviewed_at ?? 'Not recorded for this earlier review'}`,
+    `Language: ${report.language}`, `Exported at: ${formatDateTime(report.exported_at)}`,
+    `Review completed at: ${report.reviewed_at ? formatDateTime(report.reviewed_at) : 'Not recorded for this earlier review'}`,
     `Differs from current editor at export: ${report.differs_from_current_editor ? 'Yes' : 'No'}`,
     'This report describes the saved submission, not later editor changes.',
     `Reviewed source and input included: ${report.source_included ? 'Yes' : 'No'}`,
