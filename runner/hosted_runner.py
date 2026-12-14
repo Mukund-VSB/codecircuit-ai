@@ -12,7 +12,9 @@ from backend import storage
 PROVIDER=os.environ.get('EXECUTION_PROVIDER','docker')
 if PROVIDER not in {'docker','wandbox'}: raise ValueError('EXECUTION_PROVIDER must be docker or wandbox.')
 COMPILERS={'python':'cpython-3.13.18','c':'gcc-13.2.0-c','cpp':'gcc-13.2.0','java':'openjdk-jdk-21+35'}
-DAILY_LIMIT=20
+# Zero disables the installation's daily cap; provider limits still apply.
+DAILY_LIMIT=int(os.environ.get('EXECUTION_DAILY_LIMIT','0'))
+if DAILY_LIMIT < 0: raise ValueError('EXECUTION_DAILY_LIMIT must be zero or positive.')
 OUTPUT_LIMIT=65536
 USAGE_PATH=Path(__file__).resolve().parent.parent/'runtime'/'execution_usage.sqlite3'
 _reserved=ContextVar('hosted_execution_reserved',default=False)
@@ -25,6 +27,8 @@ def provider_info():
             'daily_limit':DAILY_LIMIT if remote_enabled() else None}
 
 def reserve_runs(count):
+    if DAILY_LIMIT == 0:
+        return
     day=datetime.now(timezone.utc).date().isoformat()
     try:
         with storage.database(USAGE_PATH,'CREATE TABLE IF NOT EXISTS execution_usage (day TEXT PRIMARY KEY, runs INTEGER NOT NULL)',41006) as db:

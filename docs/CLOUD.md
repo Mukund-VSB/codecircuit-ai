@@ -30,7 +30,7 @@ Candidate providers:
 - Render Free web service: https://render.com/docs/free — sleeps after inactivity, limited compute, no persistent local disk.
 - Neon Free PostgreSQL: https://neon.com/pricing — no card required, storage/compute quotas.
 - Gemini Developer API free tier: https://firebase.google.com/docs/ai-logic/pricing — supported models and quotas depend on account and availability; keep billing disabled.
-- Wandbox hosted execution: https://github.com/melpon/wandbox — a public API with per-IP restrictions and no availability guarantee. No account or API key is required. The app adds a conservative shared cap of 20 run reservations per UTC day.
+- Wandbox hosted execution: https://github.com/melpon/wandbox — a public API with per-IP restrictions and no availability guarantee. No account or API key is required. The app has no daily execution cap by default; Wandbox restrictions still apply.
 
 Free allowances can change. Exhausting a quota must stop that feature and report the limit; do not add automatic paid upgrades or additional accounts to evade quotas. This is a modest demo target, not an unlimited service or an availability guarantee.
 
@@ -80,7 +80,7 @@ No extra secret or signup is needed. Python, C17, C++17 and Java 21 use pinned c
 
 Code and stdin are sent to Wandbox; practice submits test inputs as well. This is disclosed in Compiler, Reviewer, Practice and Settings. The application sends save=false and does not request public permalink creation, but it cannot guarantee provider retention policies. Do not submit confidential content. The provider has per-IP restrictions and no SLA; this is a limited demo, not guaranteed production execution.
 
-Requests are not automatically retried or sent to a fallback service. A persistent PostgreSQL counter reserves at most 20 runs per UTC day across all users. A practice batch reserves all its tests before any source is sent, so an insufficient allowance cannot launch a partial test batch. Failed or interrupted requests may consume reserved slots conservatively. A source edit does not refund the prior allocation.
+Requests are not automatically retried or sent to a fallback service. There is no installation daily cap by default. Set EXECUTION_DAILY_LIMIT to a positive number to enable a shared UTC-day cap with persistent PostgreSQL tracking; zero disables that cap. A practice batch reserves all its tests before any source is sent, so an insufficient allowance cannot launch a partial test batch. Failed or interrupted requests may consume reserved slots conservatively. A source edit does not refund the prior allocation.
 
 Grading compares standard output only after a reported zero process status. Provider failures, malformed results, unsupported termination signals, and HTTP timeouts are not converted to accepted or wrong-answer verdicts. Because the provider can combine compiler warnings with a silent nonzero run, nonzero diagnostics with an ambiguous phase are reported as a failure with stage=container, rather than claiming confirmed execution or a compile failure. Provider CPU/file-size signals are reported only when explicit; the local Docker time and memory limits are not claimed for hosted runs.
 

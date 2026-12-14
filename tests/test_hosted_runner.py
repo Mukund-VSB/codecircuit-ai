@@ -21,6 +21,10 @@ class HostedRunnerTests(unittest.TestCase):
         return patch('runner.hosted_runner.httpx.Client',side_effect=lambda **kwargs:original(transport=httpx.MockTransport(handler),**kwargs))
     def result(self,**changes):
         return {'status':'0','signal':'','program_output':'42\n','program_error':'','compiler_output':'','compiler_error':'',**changes}
+    def test_disabled_daily_cap_does_not_access_usage_storage(self):
+        with patch.object(hosted,'DAILY_LIMIT',0),patch.object(storage,'database',side_effect=AssertionError('No daily tracking needed')):
+            hosted.reserve_runs(100000)
+
     def test_all_languages_route_without_docker(self):
         requests=[]
         def handler(request):
