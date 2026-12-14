@@ -1,3 +1,4 @@
+import { authenticatedFetch } from './authClient'
 import { useRef, useState } from 'react'
 import { usePersistentState } from './usePersistentState'
 import type { AIWriterProps, Language } from './workspaceTypes'
@@ -124,7 +125,7 @@ export default function AIWriter({
     const timeout = window.setTimeout(() => controller.abort(), 210000)
 
     try {
-      const response = await fetch('/api/generate', {
+      const response = await authenticatedFetch('/api/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

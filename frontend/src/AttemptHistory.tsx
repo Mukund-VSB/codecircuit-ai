@@ -1,3 +1,4 @@
+import { authenticatedFetch } from './authClient'
 import { useEffect, useState } from 'react'
 type Attempt = {id: string; created_at: string; result: {question_id: string; language: string; mode: string; verdict: string; passed_tests: number; total_tests: number}}
 export default function AttemptHistory() {
@@ -7,7 +8,7 @@ export default function AttemptHistory() {
   async function load() {
     setLoading(true); setError('')
     try {
-      const response = await fetch('/api/practice/attempts', {cache: 'no-store', signal: AbortSignal.timeout(15000)})
+      const response = await authenticatedFetch('/api/practice/attempts', {cache: 'no-store', signal: AbortSignal.timeout(15000)})
       if (!response.ok) throw new Error(response.status === 401 ? 'Sign in again to view your attempts.' : 'Attempt history could not be loaded.')
       const data = await response.json()
       if (!Array.isArray(data)) throw new Error('Invalid attempt history.')

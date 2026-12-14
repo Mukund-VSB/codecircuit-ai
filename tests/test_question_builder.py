@@ -80,6 +80,8 @@ class QuestionBuilderTests(unittest.TestCase):
 
 class QuestionBuilderApiTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
+        app.dependency_overrides[auth.require_application_account] = lambda: None
+        self.addCleanup(app.dependency_overrides.pop, auth.require_application_account)
         app.dependency_overrides[auth.require_admin] = lambda: auth.Account(id='test-admin', username='test_admin', role='admin')
         self.addCleanup(app.dependency_overrides.pop, auth.require_admin)
 

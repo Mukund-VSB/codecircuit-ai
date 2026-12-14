@@ -53,6 +53,7 @@ ai_lock = asyncio.Lock()
 pdf_lock = asyncio.Lock()
 
 app = FastAPI(
+    dependencies=[Depends(auth.require_application_account)],
     title="CodeCircuit.AI API",
     description="Local backend for the coding workspace.",
     version="1.0.0",
@@ -464,7 +465,7 @@ async def safe_auth_validation(request: Request, error: RequestValidationError):
 @app.middleware("http")
 async def private_cache_headers(request: Request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith(("/api/auth/", "/api/projects", "/api/practice/attempts")):
+    if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     return response
 

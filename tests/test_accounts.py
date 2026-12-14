@@ -102,3 +102,41 @@ class AccountTests(unittest.TestCase):
         with patch('backend.main.evaluate_submission',side_effect=RuntimeError('runner unavailable')):
             self.assertEqual(self.a.post('/api/practice/submit',json=request,headers=ah).status_code,503)
         self.assertEqual(len(self.a.get('/api/practice/attempts').json()),1)
+
+    def test_every_application_route_is_guarded_by_default(self):
+        from fastapi.routing import APIRoute
+        public={'/api/health','/api/auth/register','/api/auth/login','/api/auth/logout','/api/auth/session'}
+        routes=[route for route in app.routes if isinstance(route,APIRoute) and route.path not in public]
+        self.assertGreater(len(routes),10)
+        for route in routes:
+            guards=[dependency.call for dependency in route.dependant.dependencies]
+            self.assertIn(auth.require_application_account,guards,route.path)
+        for path in ['/api/readiness','/api/chat/models','/api/practice/questions','/api/projects','/api/practice/attempts']:
+            self.assertEqual(self.a.get(path).status_code,401,path)
+        for path,body in [('/api/execute',{'code':'print(1)'}),('/api/generate',{'prompt':'Print 1','language':'python'}),('/api/review',{'code':'print(1)'}),('/api/review/run',{'code':'print(1)'}),('/api/chat',{'message':'Hello'}),('/api/practice/submit',{'question_id':'sum-two','code':'print(1)'})]:
+            self.assertEqual(self.a.post(path,json=body).status_code,401,path)
+        self.assertEqual(self.a.post('/api/documents/pdf',content=b'%PDF-test',headers={'Content-Type':'application/pdf'}).status_code,401)
+        self.assertEqual(self.a.get('/api/health').status_code,200)
+
+    def test_signed_in_tool_calls_enforce_csrf_and_logout(self):
+        headers=self.signup(self.a,'alice')
+        output={'status':'completed','stage':'execution','exit_code':0,'stdout':'1\n','stderr':'','output_limited':False,'compiler_output':''}
+        with patch('backend.main.run_python',return_value=output) as runner:
+            self.assertEqual(self.a.post('/api/execute',json={'code':'print(1)'},headers=self.headers).status_code,403)
+            self.assertEqual(self.a.post('/api/execute',json={'code':'print(1)'},headers={**headers,'Origin':'https://foreign.example'}).status_code,403)
+            runner.assert_not_called()
+            self.assertEqual(self.a.post('/api/execute',json={'code':'print(1)'},headers=headers).status_code,200)
+            self.assertEqual(runner.call_count,1)
+            self.a.post('/api/auth/logout',json={},headers=headers)
+            self.assertEqual(self.a.post('/api/execute',json={'code':'print(1)'},headers=headers).status_code,401)
+            self.assertEqual(runner.call_count,1)
+
+    def test_browser_account_binding_rejects_stale_tab(self):
+        headers=self.signup(self.a,'alice')
+        response=self.a.get('/api/auth/session')
+        account_id=response.json()['user']['id']
+        bound={**headers,'X-CodeCircuit-Account':account_id}
+        self.assertEqual(self.a.get('/api/projects',headers=bound).status_code,200)
+        self.signup(self.a,'bob')  # Shared browser cookie now belongs to a different account.
+        self.assertEqual(self.a.get('/api/projects',headers=bound).status_code,401)
+        self.assertEqual(self.a.get('/api/auth/session',headers=bound).json()['user']['username'],'bob')

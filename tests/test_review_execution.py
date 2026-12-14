@@ -1,3 +1,4 @@
+from backend import auth_service as auth
 import json
 import unittest
 from unittest.mock import AsyncMock, patch
@@ -16,6 +17,8 @@ AI_RESULT = AIReview(summary="Potential division by zero.", program_flow=["Divid
 
 class ExecutionReviewTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
+        app.dependency_overrides[auth.require_application_account] = lambda: None
+        self.addCleanup(app.dependency_overrides.pop, auth.require_application_account)
         self.transport = httpx.ASGITransport(app=app)
         self.client = httpx.AsyncClient(transport=self.transport, base_url="http://test")
         self.addAsyncCleanup(self.client.aclose)

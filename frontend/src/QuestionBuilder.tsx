@@ -1,4 +1,4 @@
-import { authHeaders } from './authClient'
+import { authHeaders, authenticatedFetch } from './authClient'
 import { useState } from 'react'
 import { usePersistentState } from './usePersistentState'
 import type { Language } from './workspaceTypes'
@@ -48,7 +48,7 @@ export default function QuestionBuilder({ onPublished }: { onPublished: () => vo
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort(), 15000)
     try {
-      const response = await fetch('/api/practice/questions', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, signal: controller.signal,
+      const response = await authenticatedFetch('/api/practice/questions', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, signal: controller.signal,
         body: JSON.stringify({ ...preview, constraints: preview.constraints.split('\n').map((line) => line.trim()).filter(Boolean) }) })
       const result: unknown = await response.json()
       if (!response.ok) {

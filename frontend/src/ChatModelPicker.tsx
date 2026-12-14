@@ -1,3 +1,4 @@
+import { authenticatedFetch } from './authClient'
 import { useEffect, useRef, useState } from 'react'
 
 type Props = { model: string; setModel: (model: string) => void; busy: boolean; onReady: (ready: boolean) => void }
@@ -19,7 +20,7 @@ export default function ChatModelPicker({ model, setModel, busy, onReady }: Prop
     setError('')
     async function load() {
       try {
-        const response = await fetch('/api/chat/models', { signal: controller.signal, cache: 'no-store' })
+        const response = await authenticatedFetch('/api/chat/models', { signal: controller.signal, cache: 'no-store' })
         const data: unknown = await response.json()
         if (!response.ok) throw new Error(data && typeof data === 'object' && 'detail' in data && typeof data.detail === 'string' ? data.detail : 'Could not load models.')
         if (!data || typeof data !== 'object' || !('models' in data) || !Array.isArray(data.models) ||

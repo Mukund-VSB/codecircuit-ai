@@ -35,6 +35,10 @@ def main():
         def health():
             require(request("GET", "/api/health")["status"] == "ok", "Backend health is unavailable.")
         check("Backend health", health)
+        if not options.username:
+            check('Unsigned tool request is blocked', lambda: require(client.get('/api/readiness').status_code == 401, 'Sign-in protection is missing.'))
+            print('Use --username YOUR_USERNAME for the signed-in runner, practice and AI checks. Password is prompted privately.')
+            return 1 if failures else 0
         def readiness():
             checks = request("GET", "/api/readiness")["checks"]
             missing = [item["label"] for item in checks if item["status"] != "ready"]

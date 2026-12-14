@@ -1,5 +1,5 @@
 import AttemptHistory from './AttemptHistory'
-import { authHeaders } from './authClient'
+import { authHeaders, authenticatedFetch } from './authClient'
 import { useEffect, useRef, useState } from 'react'
 import Editor from './CodeEditor'
 import { usePersistentState } from './usePersistentState'
@@ -287,7 +287,7 @@ export default function Practice({ libraryVersion = 0 }: { libraryVersion?: numb
       setListError('')
 
       try {
-        const response = await fetch('/api/practice/questions', {
+        const response = await authenticatedFetch('/api/practice/questions', {
           signal: controller.signal,
         })
         const data = await readResponse(response)
@@ -353,7 +353,7 @@ export default function Practice({ libraryVersion = 0 }: { libraryVersion?: numb
       setQuestionError('')
 
       try {
-        const response = await fetch(
+        const response = await authenticatedFetch(
           `/api/practice/questions/${encodeURIComponent(questionId)}`,
           { signal: controller.signal },
         )
@@ -435,7 +435,7 @@ export default function Practice({ libraryVersion = 0 }: { libraryVersion?: numb
     const timeout = window.setTimeout(() => controller.abort(), 300000)
 
     try {
-      const response = await fetch('/api/practice/submit', {
+      const response = await authenticatedFetch('/api/practice/submit', {
         method: 'POST',
         headers: { ...authHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({

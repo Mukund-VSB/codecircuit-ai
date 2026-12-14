@@ -1,3 +1,4 @@
+import { authenticatedFetch } from './authClient'
 import { useRef, useState } from 'react'
 import Editor from './CodeEditor'
 import ProjectSavePanel from './ProjectSavePanel'
@@ -309,7 +310,7 @@ export default function Compiler({
     const timeout = window.setTimeout(() => controller.abort(), 60000)
 
     try {
-      const response = await fetch('/api/execute', {
+      const response = await authenticatedFetch('/api/execute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

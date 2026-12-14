@@ -1,3 +1,4 @@
+import { authenticatedFetch } from './authClient'
 import { useStorageScope } from './accountContext'
 import { useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
@@ -98,7 +99,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
     setFileError('')
     const timeout = window.setTimeout(() => controller.abort(), 15000)
     try {
-      const response = await fetch('/api/documents/pdf', {
+      const response = await authenticatedFetch('/api/documents/pdf', {
         method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file, signal: controller.signal,
       })
       const result: unknown = await response.json()
@@ -134,7 +135,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
     setNotice('')
     const timeout = window.setTimeout(() => controller.abort(), 190000)
     try {
-      const response = await fetch('/api/chat', {
+      const response = await authenticatedFetch('/api/chat', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model, messages: contextFor(messages, prompt).map(({ role, content }) => ({ role, content })) }), signal: controller.signal,
       })

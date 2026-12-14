@@ -1,3 +1,4 @@
+import { authenticatedFetch } from './authClient'
 import { useEffect, useRef, useState } from 'react'
 
 type ServiceCheck = {
@@ -57,7 +58,7 @@ export default function ServiceReadiness() {
     const timeout = window.setTimeout(() => controller.abort(), 20000)
 
     try {
-      const response = await fetch('/api/readiness', {
+      const response = await authenticatedFetch('/api/readiness', {
         signal: controller.signal,
         cache: 'no-store',
       })

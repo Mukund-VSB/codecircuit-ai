@@ -1,3 +1,4 @@
+from backend import auth_service as auth
 import io
 import subprocess
 import unittest
@@ -59,6 +60,10 @@ class DocumentTests(unittest.TestCase):
 
 
 class DocumentApiTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        app.dependency_overrides[auth.require_application_account] = lambda: None
+        self.addCleanup(app.dependency_overrides.pop, auth.require_application_account)
+
     async def test_http_limits_busy_and_success(self):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
             self.assertEqual((await client.post("/api/documents/pdf", content=b"text")).status_code, 415)

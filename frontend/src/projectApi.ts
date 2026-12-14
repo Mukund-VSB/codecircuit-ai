@@ -1,4 +1,4 @@
-import { authHeaders } from './authClient'
+import { authHeaders, authenticatedFetch } from './authClient'
 import type { Language } from './workspaceTypes'
 
 export type ProjectSummary = {
@@ -94,7 +94,7 @@ async function requestJson(
   const timeout = window.setTimeout(() => controller.abort(), 15000)
 
   try {
-    const response = await fetch(path, {
+    const response = await authenticatedFetch(path, {
       method,
       cache: 'no-store',
       headers:
@@ -107,7 +107,6 @@ async function requestJson(
 
     const data: unknown = await response.json().catch(() => null)
 
-    if (response.status === 401) window.dispatchEvent(new Event('codecircuit-session-expired'))
     if (!response.ok) {
       throw new ProjectApiError(
         isObject(data) && typeof data.detail === 'string'

@@ -16,7 +16,7 @@ export default function AccountGate({children}: {children: ReactNode}) {
     const check = async () => {
       try {
         const data = await accountRequest('session')
-        if (active) { setCsrf(data.csrf_token); setUser(data.user) }
+        if (active) { setCsrf(data.csrf_token, data.user.id); setUser(data.user) }
       } catch { if (active) { setCsrf(''); setUser(null) } }
       finally { if (active) setChecking(false) }
     }
@@ -29,7 +29,7 @@ export default function AccountGate({children}: {children: ReactNode}) {
     event.preventDefault(); setBusy(true); setError('')
     try {
       const data = await accountRequest(register ? 'register' : 'login', {username, password})
-      setCsrf(data.csrf_token)
+      setCsrf(data.csrf_token, data.user.id)
       if (copyLegacy) {
         try {
           const keys = Object.keys(localStorage).filter(key => key.startsWith('localcodeai.') || key.startsWith('codecircuit.'))

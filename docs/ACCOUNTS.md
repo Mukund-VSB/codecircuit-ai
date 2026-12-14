@@ -18,7 +18,7 @@ Repeat with `--confirm` to create a consistent database backup in `runtime/backu
 
 ## Deployment status
 
-This is a local development foundation, not a public multi-user release. Practice publishing now requires the admin role; evaluated attempts are private to their owner. Other tool APIs still require authorization work. Before deployment, require HTTPS/Secure cookies, deployment-specific allowed origins, service-wide access controls and limits, and backup/recovery operations. Do not expose this development server publicly.
+This is a local development foundation, not a public multi-user release. Practice publishing now requires the admin role; evaluated attempts are private to their owner. All application tool APIs now require sign-in, including AI, execution, PDF extraction, model discovery and readiness checks. The health endpoint remains public. Before deployment, require HTTPS/Secure cookies, deployment-specific allowed origins, service-wide access controls and limits, and backup/recovery operations. Do not expose this development server publicly.
 
 Accounts and project databases and backups are stored under ignored `runtime/`. They must not be committed to Git.
 
@@ -33,3 +33,5 @@ The Question Builder is visible only to administrators, and the publishing endpo
 Repeat with `--confirm` to apply. Existing sessions for that account are revoked; sign in again. Use `user` instead of `admin` to remove administrator access.
 
 Practice submissions and sample runs require sign-in. Every completed evaluation is stored under that account and the Practice screen shows the newest 100 results. Runner infrastructure failures are not recorded as student failures. History contains verdicts and test numbers, not submitted code, hidden inputs or expected outputs. It does not automatically rerun on refresh. An interrupted network request can have completed; refresh history before resubmitting.
+
+The browser binds tool requests to the account shown in that tab. If a different account signs in through another tab, stale requests are rejected and the session is refreshed. Responses from an account that has since changed are discarded.

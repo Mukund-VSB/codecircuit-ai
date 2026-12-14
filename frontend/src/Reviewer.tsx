@@ -1,3 +1,4 @@
+import { authenticatedFetch } from './authClient'
 import { useRef, useState } from 'react'
 import Editor from './CodeEditor'
 import { usePersistentState } from './usePersistentState'
@@ -211,7 +212,7 @@ export default function Reviewer() {
     const timeout = window.setTimeout(() => controller.abort(), 210000)
 
     try {
-      const response = await fetch(run ? '/api/review/run' : '/api/review', {
+      const response = await authenticatedFetch(run ? '/api/review/run' : '/api/review', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

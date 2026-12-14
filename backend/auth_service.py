@@ -163,6 +163,9 @@ def session_context(request: Request) -> tuple[Account, str]:
 
 def require_account(request: Request) -> Account:
     account, csrf = session_context(request)
+    expected_account = request.headers.get('x-codecircuit-account')
+    if expected_account is not None and expected_account != account.id:
+        raise HTTPException(status_code=401, detail='The account changed in another tab. Please reload your session.')
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         check_origin(request)
         supplied = request.headers.get("x-csrf-token", "")
@@ -176,3 +179,10 @@ def require_admin(request: Request) -> Account:
     if account.role != 'admin':
         raise HTTPException(status_code=403, detail='Only an administrator can publish practice questions.')
     return account
+
+
+def require_application_account(request: Request):
+    # Default deny for current and future application routes; only these entry points are public.
+    if request.url.path in {'/api/health', '/api/auth/register', '/api/auth/login', '/api/auth/session', '/api/auth/logout'}:
+        return None
+    return require_account(request)

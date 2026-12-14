@@ -1,3 +1,4 @@
+from backend import auth_service as auth
 import unittest
 from unittest.mock import AsyncMock, patch
 
@@ -11,6 +12,8 @@ from backend.main import app, ai_lock
 
 class ChatTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
+        app.dependency_overrides[auth.require_application_account] = lambda: None
+        self.addCleanup(app.dependency_overrides.pop, auth.require_application_account)
         self.installed = patch("backend.chat_service.list_chat_models", AsyncMock(return_value=InstalledModels(models=["qwen2.5-coder:7b", "general:small"])))
         self.installed.start()
         self.addCleanup(self.installed.stop)
