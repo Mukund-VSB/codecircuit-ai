@@ -1,3 +1,4 @@
+import ExecutionProviderNotice from './ExecutionProviderNotice'
 import { authenticatedFetch } from './authClient'
 import { useRef, useState } from 'react'
 import Editor from './CodeEditor'
@@ -375,11 +376,12 @@ export default function Compiler({
 
   return (
     <section style={{ padding: '32px 0' }}>
+      <ExecutionProviderNotice />
       <span className="eyebrow">CODE WORKSPACE</span>
       <h1 style={{ marginBottom: 8 }}>Compiler</h1>
 
       <p className="panel-description">
-        Write and run Python, C, C++, and Java locally.
+        Write and run Python, C, C++, and Java.
         Drafts and inputs are saved in this browser when storage is available.
       </p>
 
@@ -659,7 +661,7 @@ export default function Compiler({
       />
 
       <p className="panel-description">
-        Execution limit: 5 seconds. Compilation limit: 15 seconds.
+        Execution and compilation limits depend on the provider shown above.
         Drafts survive refreshes, but reopen a database project from Home
         to attach it again before updating.
       </p>

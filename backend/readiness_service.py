@@ -1,3 +1,4 @@
+from runner.hosted_runner import remote_enabled
 from backend import ai_provider
 import asyncio
 
@@ -22,6 +23,8 @@ class ReadinessResult(BaseModel):
 
 
 def check_docker() -> ServiceCheck:
+    if remote_enabled():
+        return ServiceCheck(id='execution',label='Hosted execution',status='ready',detail='Wandbox is configured. Live availability and provider limits were not tested.')
     client = None
 
     try:

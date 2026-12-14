@@ -1,3 +1,4 @@
+from runner.hosted_runner import provider_info as execution_provider_info
 from backend.ai_provider import provider_info
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
@@ -525,6 +526,11 @@ def practice_attempts(account: auth.Account = Depends(auth.require_account)):
 @app.get('/api/ai/provider')
 def ai_provider_settings():
     return provider_info()
+
+
+@app.get('/api/execution/provider')
+def execution_provider_settings():
+    return execution_provider_info()
 
 
 if settings.production:

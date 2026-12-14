@@ -1,3 +1,4 @@
+from runner.hosted_runner import remote_enabled, run_remote
 import json
 import time
 from pathlib import Path
@@ -10,6 +11,9 @@ IMAGE = "localcodeai-native:1"
 
 
 def run_native(language: str, code: str, stdin: str = "") -> dict:
+    if remote_enabled():
+        return run_remote(language, code, stdin)
+
     if language not in {"c", "cpp"}:
         raise ValueError("Only C and C++ are supported by this runner.")
 

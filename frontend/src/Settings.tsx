@@ -1,3 +1,5 @@
+import AIProviderNotice from './AIProviderNotice'
+import ExecutionProviderNotice from './ExecutionProviderNotice'
 import ServiceReadiness from './ServiceReadiness'
 import CodeEditor from './CodeEditor'
 import { defaultPreferences, usePreferences } from './preferences'
@@ -99,16 +101,11 @@ export default function Settings() {
       </section>
 
       <section className="panel settings-section" aria-labelledby="runtime-heading">
-        <h2 id="runtime-heading">Current runtime defaults</h2>
-        <p className="panel-description">Read-only information for this version. Model selection and execution limits are configured in the backend.</p>
-        <dl className="runtime-list">
-          <div><dt>AI model</dt><dd>qwen2.5-coder:7b · local Ollama</dd></div>
-          <div><dt>Program execution</dt><dd>5 seconds per test or run</dd></div>
-          <div><dt>C/C++ and Java compilation</dt><dd>15 seconds</dd></div>
-          <div><dt>Container memory</dt><dd>Python: 256 MB · C/C++ and Java: 512 MB</dd></div>
-          <div><dt>Submitted program network access</dt><dd>Disabled</dd></div>
-          <div><dt>Saved projects</dt><dd>Local SQLite database · runtime/projects.sqlite3</dd></div>
-        </dl>
+        <h2 id="runtime-heading">AI and execution providers</h2>
+        <p className="panel-description">Provider choices are configured on the server. Hosted services use their own resource limits and may be unavailable or rate limited.</p>
+        <AIProviderNotice />
+        <ExecutionProviderNotice />
+        <p className="panel-description">Named projects and practice attempts are stored in the backend database. Browser drafts and chats remain separate.</p>
       </section>
 
       <section className="panel settings-section" aria-labelledby="storage-help-heading">

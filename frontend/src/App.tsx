@@ -42,7 +42,7 @@ const tools: {
   {
     page: 'AI Writer',
     icon: '✦',
-    description: 'Turn your instructions into code with your local AI model.',
+    description: 'Turn your instructions into code with your AI model.',
     label: 'Start writing',
   },
   {
@@ -57,7 +57,7 @@ const tools: {
     description: 'Solve coding questions and learn from test results.',
     label: 'Explore practice',
   },
-  { page: 'Personal AI', icon: 'AI', description: 'Talk through ideas, study, plan, and write with local AI.', label: 'Start chatting' },
+  { page: 'Personal AI', icon: 'AI', description: 'Talk through ideas, study, plan, and write with AI.', label: 'Start chatting' },
 ]
 
 const pages: Page[] = [
@@ -202,7 +202,7 @@ function App() {
 
         <div className="sidebar-footer">
           <span className="local-indicator" />
-          Designed for local use
+          Your coding workspace
           <small>Write. Run. Review. Improve.</small>
         </div>
       </aside>

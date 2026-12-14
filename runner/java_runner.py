@@ -1,3 +1,4 @@
+from runner.hosted_runner import remote_enabled, run_remote
 import json
 import time
 from pathlib import Path
@@ -10,6 +11,9 @@ IMAGE = "localcodeai-java:1"
 
 
 def run_java(code: str, stdin: str = "") -> dict:
+    if remote_enabled():
+        return run_remote("java", code, stdin)
+
     supervisor = Path(__file__).with_name(
         "java_supervisor.py"
     ).read_text(encoding="utf-8")

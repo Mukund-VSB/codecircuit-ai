@@ -1,3 +1,4 @@
+from runner.hosted_runner import batch
 from backend.practice_models import (
     PracticeResult,
     PracticeSubmission,
@@ -67,53 +68,54 @@ def evaluate_submission(
     outcomes = []
     passed = 0
 
-    for number, test in enumerate(tests, start=1):
-        # Each test runs in a fresh container.
-        # Infrastructure errors propagate rather than becoming wrong answers.
-        execution = execute_solution(
-            submission.language,
-            submission.code,
-            test.stdin,
-        )
+    with batch(len(tests)):
+        for number, test in enumerate(tests, start=1):
+            # Each test runs in a fresh container.
+            # Infrastructure errors propagate rather than becoming wrong answers.
+            execution = execute_solution(
+                submission.language,
+                submission.code,
+                test.stdin,
+            )
 
-        status = execution.get("status")
+            status = execution.get("status")
 
-        if status == "completed":
-            if execution.get("exit_code") != 0:
-                raise RuntimeError(
-                    "The runner returned an inconsistent execution result."
-                )
+            if status == "completed":
+                if execution.get("exit_code") != 0:
+                    raise RuntimeError(
+                        "The runner returned an inconsistent execution result."
+                    )
 
-            stdout = execution.get("stdout")
+                stdout = execution.get("stdout")
 
-            if not isinstance(stdout, str):
-                raise RuntimeError(
-                    "The runner returned invalid program output."
-                )
+                if not isinstance(stdout, str):
+                    raise RuntimeError(
+                        "The runner returned invalid program output."
+                    )
 
-            if normalize_output(stdout) == normalize_output(
-                test.expected_output
-            ):
-                verdict = "accepted"
-                passed += 1
+                if normalize_output(stdout) == normalize_output(
+                    test.expected_output
+                ):
+                    verdict = "accepted"
+                    passed += 1
+                else:
+                    verdict = "wrong_answer"
+
+            elif status in EXECUTION_FAILURES:
+                verdict = status
+
             else:
-                verdict = "wrong_answer"
+                raise RuntimeError(
+                    "The runner returned an unknown execution status."
+                )
 
-        elif status in EXECUTION_FAILURES:
-            verdict = status
-
-        else:
-            raise RuntimeError(
-                "The runner returned an unknown execution status."
+            outcomes.append(
+                TestOutcome(
+                    number=number,
+                    verdict=verdict,
+                    sample=test.sample,
+                )
             )
-
-        outcomes.append(
-            TestOutcome(
-                number=number,
-                verdict=verdict,
-                sample=test.sample,
-            )
-        )
 
     overall_verdict = next(
         (

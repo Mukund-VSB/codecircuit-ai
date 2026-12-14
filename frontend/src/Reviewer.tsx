@@ -1,3 +1,4 @@
+import ExecutionProviderNotice from './ExecutionProviderNotice'
 import AIProviderNotice from './AIProviderNotice'
 import { authenticatedFetch } from './authClient'
 import { useRef, useState } from 'react'
@@ -282,6 +283,7 @@ export default function Reviewer() {
 
   return (
     <section style={{ padding: '32px 0' }}>
+      <ExecutionProviderNotice />
       <span className="eyebrow">UNDERSTAND AND IMPROVE</span>
       <h1>Code Reviewer</h1>
     <AIProviderNotice />
@@ -404,7 +406,7 @@ export default function Reviewer() {
           <textarea id="review-stdin" value={stdin} disabled={reviewing} maxLength={10000} rows={4}
             onChange={(event) => setStdin(event.target.value)} placeholder="Provide all input before running." />
           <label className="attachment-consent"><input type="checkbox" checked={allowRun} disabled={reviewing}
-            onChange={(event) => setAllowRun(event.target.checked)} />Allow this program to run in the restricted local Docker runner when I click Run and review.</label>
+            onChange={(event) => setAllowRun(event.target.checked)} />Allow this program to run in the execution provider shown above when I click Run and review.</label>
           <p className="panel-description">One run, five-second execution limit, compilation limit 15 seconds. Program networking is disabled. Results describe only this input; this is not a breakpoint debugger.</p>
           <button type="button" className="secondary-button" disabled={reviewing || !allowRun || !drafts[language].trim()} onClick={() => void reviewCode(true)}>Run and review</button>
         </section>

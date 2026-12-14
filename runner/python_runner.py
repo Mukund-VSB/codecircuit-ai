@@ -1,3 +1,4 @@
+from runner.hosted_runner import remote_enabled, run_remote
 import json
 import time
 
@@ -81,6 +82,9 @@ print(json.dumps({
 
 
 def run_python(code: str, stdin: str = "") -> dict:
+    if remote_enabled():
+        return run_remote("python", code, stdin)
+
     client = None
     container = None
 

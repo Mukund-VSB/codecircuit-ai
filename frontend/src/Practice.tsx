@@ -1,3 +1,4 @@
+import ExecutionProviderNotice from './ExecutionProviderNotice'
 import AttemptHistory from './AttemptHistory'
 import { authHeaders, authenticatedFetch } from './authClient'
 import { useEffect, useRef, useState } from 'react'
@@ -477,6 +478,7 @@ export default function Practice({ libraryVersion = 0 }: { libraryVersion?: numb
 
   return (
     <section style={{ padding: '32px 0' }}>
+      <ExecutionProviderNotice />
       <span className="eyebrow">LEARN THROUGH PRACTICE</span>
       <h1>Coding Practice</h1>
 

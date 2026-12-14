@@ -43,3 +43,11 @@ class PostgresTests(test_accounts.AccountTests):
         with patch.object(ai_provider,'DAILY_LIMIT',2):
             ai_provider.reserve_request(); ai_provider.reserve_request()
             with self.assertRaisesRegex(RuntimeError,'daily allowance'): ai_provider.reserve_request()
+
+    def test_hosted_execution_batch_budget_is_persistent(self):
+        from runner import hosted_runner
+        with patch.object(hosted_runner,'DAILY_LIMIT',3):
+            hosted_runner.reserve_runs(2)
+            with self.assertRaisesRegex(RuntimeError,'allowance'): hosted_runner.reserve_runs(2)
+            hosted_runner.reserve_runs(1)
+            with self.assertRaisesRegex(RuntimeError,'allowance'): hosted_runner.reserve_runs(1)

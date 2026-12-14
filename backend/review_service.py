@@ -1,3 +1,4 @@
+from runner.hosted_runner import provider_info as execution_provider_info
 from backend import ai_provider
 import asyncio
 import json
@@ -154,7 +155,7 @@ async def review_code(request: ReviewRequest, execution: ReviewExecution | None 
     if run_requested:
         limitations[0] = "Only one execution was requested with the supplied input; it is not a full test suite."
         if execution is not None:
-            checks_performed.append(f"Restricted Docker run: {execution.stage}, {execution.status}.")
+            checks_performed.append(f"{execution_provider_info()['label']}: {execution.stage}, {execution.status}.")
         if execution_error:
             limitations.append(f"Execution unavailable: {execution_error}")
     evidence = {"execution": execution, "run_requested": run_requested,

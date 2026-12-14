@@ -23,14 +23,14 @@ The sample file is a reference only; the application reads environment variables
 
 ## Remaining cloud work
 
-AI can now use Google Gemini instead of local Ollama. Execution still uses Docker and needs a hosted execution adapter before deploying all tools on a small free web service. No cloud service has been created by these changes. No real database URL, API credentials or user data were sent to a cloud service during development.
+AI can now use Google Gemini instead of local Ollama. Execution can now use Wandbox without a separate account or API key. Cloud account/data migration and a verified Render deployment are still pending. No cloud service has been created by these changes. No real database URL, API credentials or user data were sent to a cloud service during development.
 
 Candidate providers:
 
 - Render Free web service: https://render.com/docs/free — sleeps after inactivity, limited compute, no persistent local disk.
 - Neon Free PostgreSQL: https://neon.com/pricing — no card required, storage/compute quotas.
 - Gemini Developer API free tier: https://firebase.google.com/docs/ai-logic/pricing — supported models and quotas depend on account and availability; keep billing disabled.
-- JDoodle Compiler API Free: https://www.jdoodle.com/docs/api/credits — currently 20 credits/day; a simple run costs one and every practice test consumes a run. The API plan is distinct from its web IDE plan. Check the actual account allowance and eligibility before integrating. Source and stdin would be sent to that provider, so the interface must disclose this change.
+- Wandbox hosted execution: https://github.com/melpon/wandbox — a public API with per-IP restrictions and no availability guarantee. No account or API key is required. The app adds a conservative shared cap of 20 run reservations per UTC day.
 
 Free allowances can change. Exhausting a quota must stop that feature and report the limit; do not add automatic paid upgrades or additional accounts to evade quotas. This is a modest demo target, not an unlimited service or an availability guarantee.
 
@@ -67,3 +67,35 @@ The default remains local Ollama unless AI_PROVIDER is explicitly set. The cloud
 The interface discloses that prompts, code, approved attachments and included execution diagnostics are sent to Google. Google's free-tier terms may allow content to improve its products; do not submit confidential information. A server-side counter allows at most 20 cloud generation requests per UTC day, shared across users and AI tools. It uses PostgreSQL in cloud mode, survives restarts, and counts attempted requests conservatively. Google's own quota can be lower or already partly used by other applications. A rejected request does not trigger automatic retries, paid upgrades, grounding tools or model switching. Keep Google billing disabled; the application cannot inspect or control the Google account's billing settings.
 
 Keys stay on the backend and must not use VITE_ variable names. The model-list check verifies access only; successful live generation is tested separately with synthetic content. Readiness says whether a key is configured and does not claim generation or quota has been checked.
+
+## Hosted execution
+
+Add this in Render:
+
+```
+EXECUTION_PROVIDER=wandbox
+```
+
+No extra secret or signup is needed. Python, C17, C++17 and Java 21 use pinned compiler IDs verified against the provider list. Java uses a small launcher while preserving the original public Main source in Main.java. Local mode continues to use the existing Docker runners unless the provider is explicitly switched.
+
+Code and stdin are sent to Wandbox; practice submits test inputs as well. This is disclosed in Compiler, Reviewer, Practice and Settings. The application sends save=false and does not request public permalink creation, but it cannot guarantee provider retention policies. Do not submit confidential content. The provider has per-IP restrictions and no SLA; this is a limited demo, not guaranteed production execution.
+
+Requests are not automatically retried or sent to a fallback service. A persistent PostgreSQL counter reserves at most 20 runs per UTC day across all users. A practice batch reserves all its tests before any source is sent, so an insufficient allowance cannot launch a partial test batch. Failed or interrupted requests may consume reserved slots conservatively. A source edit does not refund the prior allocation.
+
+Grading compares standard output only after a reported zero process status. Provider failures, malformed results, unsupported termination signals, and HTTP timeouts are not converted to accepted or wrong-answer verdicts. Because the provider can combine compiler warnings with a silent nonzero run, nonzero diagnostics with an ambiguous phase are reported as a failure with stage=container, rather than claiming confirmed execution or a compile failure. Provider CPU/file-size signals are reported only when explicit; the local Docker time and memory limits are not claimed for hosted runs.
+
+## Deployment form (not deployed yet)
+
+Use Python 3, branch main, Singapore, a blank root directory, and Free compute. Build:
+
+```
+pip install -r requirements.txt && npm ci --prefix frontend && npm run build --prefix frontend
+```
+
+Start:
+
+```
+python -m uvicorn backend.main:app --host 0.0.0.0 --port $PORT --workers 1
+```
+
+Keep one worker because the execution and AI busy locks are process-local. Set CODECIRCUIT_ENV=production, CODECIRCUIT_SERVE_FRONTEND=1, the private DATABASE_URL and GEMINI_API_KEY, AI_PROVIDER=gemini, GEMINI_MODEL=gemini-3.1-flash-lite, and EXECUTION_PROVIDER=wandbox. Do not create Render's expiring free Postgres database; use the prepared Neon database.
