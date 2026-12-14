@@ -1,3 +1,4 @@
+import AIProviderNotice from './AIProviderNotice'
 import { authenticatedFetch } from './authClient'
 import { useStorageScope } from './accountContext'
 import { useRef, useState } from 'react'
@@ -157,7 +158,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
       removeAttachment()
       if ('truncated' in result && result.truncated) setNotice('The reply reached its length limit. Ask a follow-up to continue.')
     } catch (caught: unknown) {
-      setError(controller.signal.aborted ? 'Stopped waiting for the reply. Your draft is preserved. The local model may still be finishing.' :
+      setError(controller.signal.aborted ? 'Stopped waiting for the reply. Your draft is preserved. The AI service may still be finishing.' :
         caught instanceof Error ? caught.message : 'Could not reach the backend.')
     } finally {
       window.clearTimeout(timeout)
@@ -177,10 +178,11 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
   }
 
   return <section className="personal-ai">
-    <span className="eyebrow">YOUR LOCAL ASSISTANT</span>
+    <span className="eyebrow">YOUR PERSONAL ASSISTANT</span>
     <h1>Personal AI</h1>
-    <p className="panel-description">Ask about studying, writing, planning, or code. Choose an installed local model below. A general-purpose model may give better everyday answers than a coding model.</p>
-    <p className="panel-description">Messages stay in this browser and are sent to your local backend and Ollama. Only attachment text you preview and approve is included when you send. Messages are entered as text; microphone access is not used. Web browsing is not connected.</p>
+    <AIProviderNotice />
+    <p className="panel-description">Ask about studying, writing, planning, or code. Choose an available model below. A general-purpose model may give better everyday answers than a coding model.</p>
+    <p className="panel-description">Chat history is saved in this browser. Requests are sent through the backend to the AI provider shown above. Only attachment text you preview and approve is included when you send. Messages are entered as text; microphone access is not used. Web browsing is not connected.</p>
     {(historyError || legacy.error || modelStorageError) && <p role="alert">{historyError || legacy.error || modelStorageError}</p>}
     <ChatModelPicker model={model} setModel={setModel} busy={busy} onReady={setModelReady} />
     <div className="chat-actions">
@@ -242,7 +244,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
         <label htmlFor="chat-file">Attach a text file or PDF (optional)</label>
         <input ref={fileInput} id="chat-file" type="file" accept={`${attachmentAccept},.pdf`} disabled={busy}
           onChange={(event) => { void selectFile(event.target.files?.[0]) }} />
-        <p className="panel-description">One text/source file up to 16 KB, or a PDF up to 1 MB and 20 pages. Extracted text must fit 2,500 characters. Text files are read in your browser. PDFs are sent to the local backend only when you click Extract PDF text. Neither is sent to Ollama until you approve and send your message. Office documents and OCR are not supported.</p>
+        <p className="panel-description">One text/source file up to 16 KB, or a PDF up to 1 MB and 20 pages. Extracted text must fit 2,500 characters. Text files are read in your browser. PDFs are sent to the backend only when you click Extract PDF text. Neither is sent to the AI provider until you approve and send your message. Office documents and OCR are not supported.</p>
         {pendingPdf && <section aria-label="PDF extraction permission">
           <h3>{pendingPdf.name}</h3>
           <p>The next action sends this PDF to your local backend to extract text. The application does not save the original PDF. Review the extracted text before approving it for chat.</p>
@@ -256,7 +258,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
           <h3>{attachment.name} ({attachment.text.length} characters)</h3>
           <pre className="attachment-preview">{attachment.text}</pre>
           <label className="attachment-consent"><input type="checkbox" checked={allowAttachment} disabled={busy}
-            onChange={(event) => setAllowAttachment(event.target.checked)} /> Include this file text in my next message to local Ollama. It will also be saved in this browser's chat history and included in conversation exports.</label>
+            onChange={(event) => setAllowAttachment(event.target.checked)} /> Include this file text in my next message to the AI provider shown above. It will also be saved in this browser's chat history and included in conversation exports.</label>
           <button type="button" className="secondary-button" disabled={busy} onClick={removeAttachment}>Remove attachment</button>
         </section>}
       </div>
@@ -264,7 +266,7 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
       <button className="primary-button" type="submit" disabled={busy || !modelReady || Boolean(pendingPdf) || readingFile || !draft.trim() || messages.length >= 100 || Boolean(attachment && !allowAttachment)}>{busy ? 'Thinking…' : 'Send message'}</button>
       {busy && <button className="secondary-button" type="button" onClick={() => active.current?.abort()}>Stop waiting</button>}
       {messages.length >= 100 && <p>Conversation full. Export it and start a new conversation.</p>}
-      {busy && <p role="status">Waiting for your local model…</p>}
+      {busy && <p role="status">Waiting for your AI model…</p>}
       {error && <p role="alert" className="settings-warning">{error}</p>}
       {notice && <p role="status">{notice}</p>}
     </form>

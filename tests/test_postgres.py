@@ -37,3 +37,9 @@ class PostgresTests(test_accounts.AccountTests):
                 db.execute("INSERT INTO projects VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",('rolled-back','test','python','print(1)','',1,'now','now','alice'))
                 raise ValueError('Simulated failed transaction')
         self.assertIsNone(project_service.get_project('rolled-back','alice'))
+
+    def test_cloud_ai_budget_uses_persistent_postgres_transactions(self):
+        from backend import ai_provider
+        with patch.object(ai_provider,'DAILY_LIMIT',2):
+            ai_provider.reserve_request(); ai_provider.reserve_request()
+            with self.assertRaisesRegex(RuntimeError,'daily allowance'): ai_provider.reserve_request()

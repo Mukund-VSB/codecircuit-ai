@@ -1,3 +1,4 @@
+from backend import ai_provider
 import asyncio
 import json
 
@@ -54,54 +55,57 @@ async def request_ai_review(request: ReviewRequest, execution: ReviewExecution |
         },
     })
 
-    try:
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(180.0, connect=5.0),
-            trust_env=False,
-        ) as client:
-            response = await client.post(
-                OLLAMA_URL,
-                json={
-                    "model": MODEL,
-                    "stream": False,
-                    "format": schema,
-                    "messages": [
-                        {
-                            "role": "system",
-                            "content": system_message,
+    if ai_provider.PROVIDER == 'gemini':
+        data = await ai_provider.gemini_response(system_message, [{'role':'user','content':user_message}], schema=schema)
+    else:
+        try:
+            async with httpx.AsyncClient(
+                timeout=httpx.Timeout(180.0, connect=5.0),
+                trust_env=False,
+            ) as client:
+                response = await client.post(
+                    OLLAMA_URL,
+                    json={
+                        "model": MODEL,
+                        "stream": False,
+                        "format": schema,
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": system_message,
+                            },
+                            {
+                                "role": "user",
+                                "content": user_message,
+                            },
+                        ],
+                        "options": {
+                            "temperature": 0,
+                            "num_ctx": 8192,
+                            "num_predict": 2048,
                         },
-                        {
-                            "role": "user",
-                            "content": user_message,
-                        },
-                    ],
-                    "options": {
-                        "temperature": 0,
-                        "num_ctx": 8192,
-                        "num_predict": 2048,
                     },
-                },
-            )
+                )
 
-            response.raise_for_status()
-            data = response.json()
+                response.raise_for_status()
+                data = response.json()
 
-    except httpx.TimeoutException as error:
-        raise RuntimeError(
-            "AI review timed out. Try a shorter program."
-        ) from error
-    except httpx.ConnectError as error:
-        raise RuntimeError(
-            "Ollama is unavailable. Open Ollama and try again."
-        ) from error
-    except httpx.HTTPError as error:
-        raise RuntimeError(
-            "Ollama could not complete the review."
-        ) from error
-    except ValueError as error:
-        raise RuntimeError(
-            "Ollama returned an unreadable review."
-        ) from error
+        except httpx.TimeoutException as error:
+            raise RuntimeError(
+                "AI review timed out. Try a shorter program."
+            ) from error
+        except httpx.ConnectError as error:
+            raise RuntimeError(
+                "Ollama is unavailable. Open Ollama and try again."
+            ) from error
+        except httpx.HTTPError as error:
+            raise RuntimeError(
+                "Ollama could not complete the review."
+            ) from error
+        except ValueError as error:
+            raise RuntimeError(
+                "Ollama returned an unreadable review."
+            ) from error
 
     if not isinstance(data, dict) or data.get("done") is not True:
         raise RuntimeError("The AI review was incomplete.")
@@ -192,7 +196,7 @@ async def review_code(request: ReviewRequest, execution: ReviewExecution | None 
         )
 
     checks_performed.append(
-        f"Local AI source review using {MODEL}."
+        f"{'Google Gemini' if ai_provider.PROVIDER == 'gemini' else 'Local AI'} source review using {MODEL}."
     )
 
     line_count = len(request.code.splitlines())

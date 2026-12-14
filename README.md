@@ -120,4 +120,4 @@ Maintained as one integrated repository by [Mukund-VSB](https://github.com/Mukun
 
 The current branch adds local sign-in and private saved projects. See [account setup and existing project migration](docs/ACCOUNTS.md). The `v1.0.0` tag remains the earlier local release. Public multi-user deployment is not ready yet.
 
-Cloud adaptation is in progress; see [cloud storage and deployment settings](docs/CLOUD.md). The local AI and Docker runner still need hosted-provider adapters before a laptop-independent free deployment.
+Cloud adaptation is in progress; see [cloud storage and deployment settings](docs/CLOUD.md). Gemini cloud AI is connected; the Docker runner still needs a hosted execution adapter before a laptop-independent free deployment.

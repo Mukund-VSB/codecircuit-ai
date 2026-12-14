@@ -1,3 +1,4 @@
+from backend.ai_provider import provider_info
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -519,6 +520,11 @@ def practice_attempts(account: auth.Account = Depends(auth.require_account)):
         return list_attempts(account.id)
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+@app.get('/api/ai/provider')
+def ai_provider_settings():
+    return provider_info()
 
 
 if settings.production:

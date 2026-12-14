@@ -1,3 +1,4 @@
+from backend import ai_provider
 import json
 from typing import Literal
 
@@ -7,7 +8,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 Language = Literal["python", "c", "cpp", "java"]
 
-MODEL = "qwen2.5-coder:7b"
+MODEL = ai_provider.default_model()
 OLLAMA_URL = "http://127.0.0.1:11434/api/chat"
 
 
@@ -35,64 +36,67 @@ async def generate_code(language: Language, prompt: str) -> GeneratedCode:
         f"Required response schema: {json.dumps(schema)}"
     )
 
-    try:
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(180.0, connect=5.0),
-            trust_env=False,
-        ) as client:
-            response = await client.post(
-                OLLAMA_URL,
-                json={
-                    "model": MODEL,
-                    "stream": False,
-                    "format": schema,
-                    "messages": [
-                        {
-                            "role": "system",
-                            "content": system_message,
+    if ai_provider.PROVIDER == 'gemini':
+        data = await ai_provider.gemini_response(system_message, [{'role':'user','content':prompt}], schema=schema)
+    else:
+        try:
+            async with httpx.AsyncClient(
+                timeout=httpx.Timeout(180.0, connect=5.0),
+                trust_env=False,
+            ) as client:
+                response = await client.post(
+                    OLLAMA_URL,
+                    json={
+                        "model": MODEL,
+                        "stream": False,
+                        "format": schema,
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": system_message,
+                            },
+                            {
+                                "role": "user",
+                                "content": prompt,
+                            },
+                        ],
+                        "options": {
+                            "temperature": 0.1,
+                            "num_ctx": 4096,
+                            "num_predict": 2048,
                         },
-                        {
-                            "role": "user",
-                            "content": prompt,
-                        },
-                    ],
-                    "options": {
-                        "temperature": 0.1,
-                        "num_ctx": 4096,
-                        "num_predict": 2048,
                     },
-                },
-            )
-
-            if response.status_code == 404:
-                raise RuntimeError(
-                    "The coding model was not found. "
-                    "Check qwen2.5-coder:7b is installed in Ollama."
                 )
 
-            response.raise_for_status()
-            data = response.json()
+                if response.status_code == 404:
+                    raise RuntimeError(
+                        "The coding model was not found. "
+                        "Check qwen2.5-coder:7b is installed in Ollama."
+                    )
 
-    except httpx.TimeoutException as error:
-        raise RuntimeError(
-            "The local AI took too long to respond. "
-            "Try a shorter request."
-        ) from error
+                response.raise_for_status()
+                data = response.json()
 
-    except httpx.ConnectError as error:
-        raise RuntimeError(
-            "Could not connect to Ollama. Open Ollama and try again."
-        ) from error
+        except httpx.TimeoutException as error:
+            raise RuntimeError(
+                "The local AI took too long to respond. "
+                "Try a shorter request."
+            ) from error
 
-    except httpx.HTTPError as error:
-        raise RuntimeError(
-            "Ollama could not complete the generation request."
-        ) from error
+        except httpx.ConnectError as error:
+            raise RuntimeError(
+                "Could not connect to Ollama. Open Ollama and try again."
+            ) from error
 
-    except ValueError as error:
-        raise RuntimeError(
-            "Ollama returned an unreadable response."
-        ) from error
+        except httpx.HTTPError as error:
+            raise RuntimeError(
+                "Ollama could not complete the generation request."
+            ) from error
+
+        except ValueError as error:
+            raise RuntimeError(
+                "Ollama returned an unreadable response."
+            ) from error
 
     if not isinstance(data, dict) or data.get("done") is not True:
         raise RuntimeError("Ollama returned an incomplete response.")

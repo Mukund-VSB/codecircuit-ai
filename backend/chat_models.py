@@ -1,3 +1,4 @@
+from backend import ai_provider
 import httpx
 from pydantic import BaseModel
 
@@ -10,6 +11,10 @@ class InstalledModels(BaseModel):
 
 
 async def list_chat_models() -> InstalledModels:
+    if ai_provider.PROVIDER == 'gemini':
+        if not ai_provider.GEMINI_API_KEY:
+            raise RuntimeError('Cloud AI is not configured. The server needs GEMINI_API_KEY.')
+        return InstalledModels(models=[ai_provider.GEMINI_MODEL],default_model=ai_provider.GEMINI_MODEL)
     try:
         async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
             response = await client.get("http://127.0.0.1:11434/api/tags")

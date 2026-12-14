@@ -23,7 +23,7 @@ The sample file is a reference only; the application reads environment variables
 
 ## Remaining cloud work
 
-The current AI still uses local Ollama and execution still uses Docker. Those must be replaced or explicitly configured for hosted providers before deploying on a small free web service. No cloud service has been created by these changes. No real database URL, API credentials or user data were sent to a cloud service during development.
+AI can now use Google Gemini instead of local Ollama. Execution still uses Docker and needs a hosted execution adapter before deploying all tools on a small free web service. No cloud service has been created by these changes. No real database URL, API credentials or user data were sent to a cloud service during development.
 
 Candidate providers:
 
@@ -51,3 +51,19 @@ For real PostgreSQL integration tests, Docker is used only as a temporary develo
 The script downloads PostgreSQL, starts a temporary database bound only to loopback with a random test password, runs isolated-schema tests, and removes the exact test container and its data afterward. Existing project databases are untouched. Production database migration/import is a separate deliberate operation; old SQLite files are not automatically uploaded.
 
 On Render, `CODECIRCUIT_ORIGINS` may be omitted: production uses Render's assigned `RENDER_EXTERNAL_URL` as the exact HTTPS origin. An explicit `CODECIRCUIT_ORIGINS` overrides this for a custom domain. Do not guess an onrender.com hostname before the service has been assigned one.
+
+## Cloud AI configuration
+
+In Render, add:
+
+```
+AI_PROVIDER=gemini
+GEMINI_MODEL=gemini-3.1-flash-lite
+GEMINI_API_KEY=<the private key saved in .env.cloud>
+```
+
+The default remains local Ollama unless AI_PROVIDER is explicitly set. The cloud provider is used by AI Writer, Reviewer and Personal AI. The server controls the cloud model; browsers cannot request arbitrary models. Existing drafts with a local model remain preserved; choose the available cloud model in Personal AI after deployment.
+
+The interface discloses that prompts, code, approved attachments and included execution diagnostics are sent to Google. Google's free-tier terms may allow content to improve its products; do not submit confidential information. A server-side counter allows at most 20 cloud generation requests per UTC day, shared across users and AI tools. It uses PostgreSQL in cloud mode, survives restarts, and counts attempted requests conservatively. Google's own quota can be lower or already partly used by other applications. A rejected request does not trigger automatic retries, paid upgrades, grounding tools or model switching. Keep Google billing disabled; the application cannot inspect or control the Google account's billing settings.
+
+Keys stay on the backend and must not use VITE_ variable names. The model-list check verifies access only; successful live generation is tested separately with synthetic content. Readiness says whether a key is configured and does not claim generation or quota has been checked.

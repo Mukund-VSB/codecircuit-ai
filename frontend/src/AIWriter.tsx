@@ -1,3 +1,4 @@
+import AIProviderNotice from './AIProviderNotice'
 import { authenticatedFetch } from './authClient'
 import { useRef, useState } from 'react'
 import { usePersistentState } from './usePersistentState'
@@ -163,7 +164,7 @@ export default function AIWriter({
     } catch (caught: unknown) {
       if (controller.signal.aborted) {
         setError(
-          'The request timed out. Ollama may still be processing it. Wait before retrying.',
+          'The request timed out. The AI service may still be processing it. Wait before retrying.',
         )
       } else if (caught instanceof TypeError) {
         setError(
@@ -200,11 +201,12 @@ export default function AIWriter({
 
   return (
     <section style={{ padding: '32px 0' }}>
-      <span className="eyebrow">LOCAL AI ASSISTANT</span>
+      <span className="eyebrow">AI CODING ASSISTANT</span>
       <h1 style={{ marginBottom: 8 }}>AI Writer</h1>
+    <AIProviderNotice />
 
       <p className="panel-description">
-        Describe a program and generate code using your local coding model.
+        Describe a program and generate code using the configured AI model.
         Your prompt and latest completed result are saved in this browser
         when storage is available.
       </p>
@@ -303,7 +305,7 @@ export default function AIWriter({
 
         {generating && (
           <p role="status" className="panel-description">
-            Your local model is generating a response. The first request
+            Your AI model is generating a response. The first request
             may take longer while the model loads.
             Any previous result remains visible until a new result succeeds.
           </p>

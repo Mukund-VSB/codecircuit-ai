@@ -1,3 +1,4 @@
+import AIProviderNotice from './AIProviderNotice'
 import { authenticatedFetch } from './authClient'
 import { useRef, useState } from 'react'
 import Editor from './CodeEditor'
@@ -248,7 +249,7 @@ export default function Reviewer() {
     } catch (caught: unknown) {
       setError(
         controller.signal.aborted
-          ? 'The review request timed out. The local model may still be working. Wait before retrying.'
+          ? 'The review request timed out. The AI service may still be working. Wait before retrying.'
           : caught instanceof Error
             ? caught.message
             : 'Could not complete the review.',
@@ -283,6 +284,7 @@ export default function Reviewer() {
     <section style={{ padding: '32px 0' }}>
       <span className="eyebrow">UNDERSTAND AND IMPROVE</span>
       <h1>Code Reviewer</h1>
+    <AIProviderNotice />
 
       <p className="panel-description">
         Choose source-only analysis or explicitly run the program before reviewing it. Automated checks currently
@@ -409,7 +411,7 @@ export default function Reviewer() {
 
         {reviewing && (
           <p role="status" className="panel-description">
-            Running checks and requesting local AI analysis.
+            Running checks and requesting AI analysis.
             Any previous review remains below until a new review succeeds.
           </p>
         )}

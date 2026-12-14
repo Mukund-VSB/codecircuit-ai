@@ -1,3 +1,4 @@
+from backend import ai_provider
 import asyncio
 
 import docker
@@ -73,6 +74,9 @@ def check_docker() -> ServiceCheck:
 
 
 async def check_ollama() -> list[ServiceCheck]:
+    if ai_provider.PROVIDER == 'gemini':
+        configured = bool(ai_provider.GEMINI_API_KEY)
+        return [ServiceCheck(id='gemini',label='Google Gemini',status='ready' if configured else 'missing',detail='Server key configured. Generation and free-tier quota were not tested.' if configured else 'The server needs GEMINI_API_KEY.'),ServiceCheck(id='model',label='Coding model',status='ready' if configured else 'missing',detail=f'{ai_provider.GEMINI_MODEL} is configured; availability was not tested.')]
     try:
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(5.0, connect=3.0),

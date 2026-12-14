@@ -27,7 +27,7 @@ export default function ChatModelPicker({ model, setModel, busy, onReady }: Prop
             !data.models.every((name: unknown) => typeof name === 'string' && name.length > 0 && name.length <= 128)) throw new Error('Invalid model list from backend.')
         if (mounted) { setModels(data.models); onReady(data.models.includes(selected.current)) }
       } catch (caught: unknown) {
-        if (mounted) { setModels([]); setError(controller.signal.aborted ? 'Model listing timed out. Check Ollama and refresh.' : caught instanceof Error ? caught.message : 'Could not load models.') }
+        if (mounted) { setModels([]); setError(controller.signal.aborted ? 'Model listing timed out. Check the AI provider and refresh.' : caught instanceof Error ? caught.message : 'Could not load models.') }
       } finally {
         window.clearTimeout(timeout)
         if (mounted) setLoading(false)
@@ -46,8 +46,8 @@ export default function ChatModelPicker({ model, setModel, busy, onReady }: Prop
     </select>
     <button type="button" className="secondary-button" disabled={busy || loading} onClick={() => setRefreshVersion((value) => value + 1)}>{loading ? 'Checking models...' : 'Refresh models'}</button>
     {error && <p role="alert" className="settings-warning">{error}</p>}
-    {!loading && !error && models.length === 0 && <p>No local text-generation models were found. Install a model in Ollama, then refresh here.</p>}
-    {!loading && models.length > 0 && !models.includes(model) && <p role="alert">Your saved model is unavailable. Choose an installed model to continue; your draft and history are preserved.</p>}
-    <p className="panel-description">Only installed local models are offered. This screen does not download models or connect to cloud models. Switching affects future replies and retains this conversation's context. AI Writer and Reviewer keep their coding model.</p>
+    {!loading && !error && models.length === 0 && <p>No text-generation models are available. Check the server AI configuration and refresh.</p>}
+    {!loading && models.length > 0 && !models.includes(model) && <p role="alert">Your saved model is unavailable. Choose an available model to continue; your draft and history are preserved.</p>}
+    <p className="panel-description">Models are supplied by the configured server provider. In cloud mode, only the configured Gemini model is offered. Switching affects future replies and retains this conversation's context. AI Writer and Reviewer keep their coding model.</p>
   </section>
 }
