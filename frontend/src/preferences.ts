@@ -17,7 +17,7 @@ export const defaultPreferences: EditorPreferences = {
   editorTheme: 'auto',
   fontSize: 14,
   tabSize: 4,
-  wordWrap: true,
+  wordWrap: false,
   minimap: false,
   lineNumbers: true,
 }

@@ -1,3 +1,5 @@
+import Editor from './CodeEditor'
+import Workbench from './Workbench'
 import AIProviderNotice from './AIProviderNotice'
 import { authenticatedFetch } from './authClient'
 import { useRef, useState } from 'react'
@@ -200,6 +202,7 @@ export default function AIWriter({
   }
 
   return (
+    <Workbench name="AI Writer">
     <section style={{ padding: '32px 0' }}>
       <span className="eyebrow">AI CODING ASSISTANT</span>
       <h1 style={{ marginBottom: 8 }}>AI Writer</h1>
@@ -217,6 +220,11 @@ export default function AIWriter({
         </p>
       ))}
 
+      <section className="panel generated-editor"><h2>Generated code</h2>
+        <Editor height="420px" language={result?.language ?? language} value={result?.output.code ?? ''} options={{ readOnly: true, ariaLabel: 'Generated source code', scrollBeyondLastLine: false }} />
+        {!result && <p>Describe your program below to generate a draft.</p>}
+      </section>
+      <div className="io-grid writer-io">
       <section className="panel" style={{ marginTop: 24 }}>
         <div
           style={{
@@ -311,13 +319,16 @@ export default function AIWriter({
           </p>
         )}
 
-        {error && (
+
+      </section>
+
+      <div className="writer-response">
+              {error && (
           <p role="alert" style={{ color: 'var(--error)', lineHeight: 1.7 }}>
             {error}
           </p>
         )}
-      </section>
-
+      {!result && <section className="panel"><h2>AI response</h2><p>Explanations and generated-code actions appear here.</p></section>}
       {result && (
         <section className="panel" style={{ marginTop: 24 }}>
           <div
@@ -388,24 +399,7 @@ export default function AIWriter({
             </p>
           )}
 
-          <pre
-            tabIndex={0}
-            aria-label="Generated source code"
-            style={{
-              padding: 18,
-              border: '1px solid var(--border-strong)',
-              borderRadius: 8,
-              background: 'var(--page)',
-              color: 'var(--foreground)',
-              whiteSpace: 'pre-wrap',
-              overflowWrap: 'anywhere',
-              maxHeight: 500,
-              overflow: 'auto',
-              lineHeight: 1.7,
-            }}
-          >
-            <code>{result.output.code}</code>
-          </pre>
+
 
           <h3 style={{ fontSize: 16 }}>Explanation</h3>
 
@@ -421,10 +415,13 @@ export default function AIWriter({
         </section>
       )}
 
+      </div>
+      </div>
       <p className="panel-description">
         Browser storage is not a backup. Copy important generated code
         into a saved project file.
       </p>
     </section>
+    </Workbench>
   )
 }

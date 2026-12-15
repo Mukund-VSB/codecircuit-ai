@@ -8,6 +8,7 @@ import { getProject } from './projectApi'
 import type { CompilerTransfer, Language } from './workspaceTypes'
 import ToolBoundary from './ToolBoundary'
 import './App.css'
+import './workbench.css'
 
 const Compiler = lazy(() => import('./Compiler'))
 const AIWriter = lazy(() => import('./AIWriter'))

@@ -1,3 +1,4 @@
+import Workbench from './Workbench'
 import ExecutionProviderNotice from './ExecutionProviderNotice'
 import { authenticatedFetch } from './authClient'
 import { useRef, useState } from 'react'
@@ -126,8 +127,8 @@ function isExecutionResult(value: unknown): value is ExecutionResult {
 }
 
 const outputStyle = {
-  whiteSpace: 'pre-wrap',
-  overflowWrap: 'anywhere',
+  whiteSpace: 'pre',
+  overflowWrap: 'normal',
   maxHeight: 240,
   overflow: 'auto',
 } as const
@@ -375,6 +376,7 @@ export default function Compiler({
   }
 
   return (
+    <Workbench name="Compiler">
     <section style={{ padding: '32px 0' }}>
       <ExecutionProviderNotice />
       <span className="eyebrow">CODE WORKSPACE</span>
@@ -585,7 +587,7 @@ export default function Compiler({
 
           {running && (
             <p role="status" className="panel-description">
-              Starting the container, compiling if needed, and running…
+              Compiling if needed and running your program…
             </p>
           )}
 
@@ -666,5 +668,6 @@ export default function Compiler({
         to attach it again before updating.
       </p>
     </section>
+    </Workbench>
   )
 }

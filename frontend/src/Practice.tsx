@@ -1,3 +1,4 @@
+import Workbench from './Workbench'
 import ExecutionProviderNotice from './ExecutionProviderNotice'
 import AttemptHistory from './AttemptHistory'
 import { authHeaders, authenticatedFetch } from './authClient'
@@ -477,6 +478,7 @@ export default function Practice({ libraryVersion = 0 }: { libraryVersion?: numb
   }
 
   return (
+    <Workbench name="Practice">
     <section style={{ padding: '32px 0' }}>
       <ExecutionProviderNotice />
       <span className="eyebrow">LEARN THROUGH PRACTICE</span>
@@ -678,6 +680,12 @@ export default function Practice({ libraryVersion = 0 }: { libraryVersion?: numb
             />
           </div>
 
+          <div className="io-grid practice-io">
+            <section className="panel"><h2>Test inputs</h2><p>Practice uses the question's configured inputs. Use Compiler to try your own input.</p>
+              {question.examples.map((example, index) => <div key={index}><h3>Sample {index + 1}</h3><pre tabIndex={0}>{example.stdin}</pre><p>Expected output</p><pre tabIndex={0}>{example.expected_output}</pre></div>)}
+            </section>
+            <section aria-label="Evaluation output">
+              {!currentResult && !running && !submissionError && <div className="panel"><h2>Evaluation output</h2><p>Run samples or submit your solution to see results.</p></div>}
           {running && (
             <p role="status" className="panel-description">
               Evaluating the requested tests. Compiled languages
@@ -735,6 +743,7 @@ export default function Practice({ libraryVersion = 0 }: { libraryVersion?: numb
             </section>
           )}
 
+          </section></div>
           <p className="panel-description">
             Browser storage is not a backup. Saved test results describe
             the previous evaluation; changes to backend tests require
@@ -744,5 +753,6 @@ export default function Practice({ libraryVersion = 0 }: { libraryVersion?: numb
       )}
       <AttemptHistory />
     </section>
+    </Workbench>
   )
 }

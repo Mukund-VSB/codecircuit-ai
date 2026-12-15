@@ -1,7 +1,8 @@
+import Workbench from './Workbench'
 import AIProviderNotice from './AIProviderNotice'
 import { authenticatedFetch } from './authClient'
 import { useStorageScope } from './accountContext'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { isChatLibrary, isModel, migrateLegacyChat, newSession, updateChat } from './chatSessions'
 import type { ChatLibrary, Message } from './chatSessions'
@@ -45,6 +46,17 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const active = useRef<AbortController | null>(null)
+  const transcript = useRef<HTMLDivElement | null>(null)
+  const composer = useRef<HTMLTextAreaElement | null>(null)
+  const wasBusy = useRef(false)
+  useEffect(() => {
+    if (busy) wasBusy.current = true
+    else if (wasBusy.current) { composer.current?.focus(); wasBusy.current = false }
+  }, [busy])
+  const followLatest = useRef(true)
+  useEffect(() => {
+    if (followLatest.current && transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight
+  }, [messages.length, busy, session.id])
   const [attachment, setAttachment] = useState<ChatAttachment | null>(null)
   const [fileError, setFileError] = useState('')
   const [readingFile, setReadingFile] = useState(false)
@@ -177,13 +189,10 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  return <section className="personal-ai">
+  return <Workbench name="Personal AI"><section className="personal-ai">
     <span className="eyebrow">YOUR PERSONAL ASSISTANT</span>
     <h1>Personal AI</h1>
     <AIProviderNotice />
-    <p className="panel-description">Ask about studying, writing, planning, or code. Choose an available model below. A general-purpose model may give better everyday answers than a coding model.</p>
-    <p className="panel-description">Chat history is saved in this browser. Requests are sent through the backend to the AI provider shown above. Only attachment text you preview and approve is included when you send. Messages are entered as text; microphone access is not used. Web browsing is not connected.</p>
-    {(historyError || legacy.error || modelStorageError) && <p role="alert">{historyError || legacy.error || modelStorageError}</p>}
     <ChatModelPicker model={model} setModel={setModel} busy={busy} onReady={setModelReady} />
     <div className="chat-actions">
       <button className="secondary-button" disabled={busy || (messages.length === 0 && !draft.trim())} onClick={exportChat}>Export conversation</button>
@@ -193,6 +202,10 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
         setError(''); setNotice(''); setRenameTitle('')
       }}>New conversation</button>
     </div>
+    <details className="chat-settings"><summary>Model and conversation settings</summary>
+    <p className="panel-description">Ask about studying, writing, planning, or code. Choose an available model above.</p>
+    <p className="panel-description">Chat history is saved in this browser. Requests are sent through the backend to the AI provider shown above. Only attachment text you preview and approve is included when you send. Messages are entered as text; microphone access is not used. Web browsing is not connected.</p>
+    {(historyError || legacy.error || modelStorageError) && <p role="alert">{historyError || legacy.error || modelStorageError}</p>}
     <section className="panel chat-session-picker" aria-label="Saved conversations">
       <label htmlFor="chat-session">Saved conversations ({library.sessions.length}/20)</label>
       <select id="chat-session" value={session.id} disabled={busy || readingFile || Boolean(attachment || pendingPdf)} onChange={(event) => {
@@ -225,30 +238,36 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
       setLibrary((previous) => previous.sessions.length >= 20 ? previous : ({ ...previous, activeId: restored.id, sessions: [...previous.sessions, restored] }))
       setError(''); setRenameTitle(''); setNotice('Conversation restored as a new chat. No message was sent.')
     }} />
-    <div className="chat-transcript" aria-label="Conversation">
+    </details>
+    <div ref={transcript} className="chat-transcript" role="log" aria-label="Conversation" aria-live="polite" onScroll={() => { const element = transcript.current; if (element) followLatest.current = element.scrollHeight - element.scrollTop - element.clientHeight < 100 }}>
       {messages.length === 0 && <div className="panel"><h2>What would you like help with?</h2><p>Try: Explain how rain forms, or help me plan a study session.</p></div>}
       {messages.map((message, index) => <article key={index} className={`panel chat-message chat-${message.role}`}>
         <h2>{message.role === 'user' ? 'You' : 'Personal AI'}</h2>
         {message.model && <p className="panel-description">Model: {message.model}</p>}
         <div className="chat-text">{message.content}</div>
       </article>)}
+      {busy && <><article className="panel chat-message chat-user"><h2>You</h2><div className="chat-text">{draft}</div></article><article className="panel chat-message chat-assistant"><h2>Personal AI</h2><p role="status">Thinking…</p></article></>}
     </div>
-    <p className="panel-description">Only the most recent complete exchanges that fit the context limit are sent (up to 10 exchanges). Older messages remain visible. AI answers can be incorrect.</p>
-    <form className="panel chat-composer" onSubmit={(event) => { event.preventDefault(); void send() }}>
+    <details className="chat-context"><summary>About conversation context</summary><p className="panel-description">Only the most recent complete exchanges that fit the context limit are sent (up to 10 exchanges). Older messages remain visible. AI answers can be incorrect.</p></details>
+    <form className="panel chat-composer" onSubmit={(event) => { event.preventDefault(); followLatest.current = true; void send() }}>
+      <details className="chat-reading"><summary>Read replies aloud</summary>
       {visible && <ReadAloud key={session.id} busy={busy}
         reply={messages.at(-1)?.role === 'assistant' ? messages.at(-1)!.content : ''} />}
+      </details>
       <label htmlFor="chat-prompt">Message</label>
-      <textarea id="chat-prompt" maxLength={3000} value={draft} disabled={busy}
-        onChange={(event) => setDraft(event.target.value)} placeholder="Ask Personal AI…" rows={5} />
-      <div className="chat-attachment">
+      <textarea ref={composer} id="chat-prompt" maxLength={3000} value={draft} disabled={busy}
+        onChange={(event) => setDraft(event.target.value)} placeholder="Message Personal AI…" rows={3} onKeyDown={event => {
+          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); followLatest.current = true; void send() }
+        }} />
+      <details className="chat-attachment"><summary>Attach a file</summary>
         <label htmlFor="chat-file">Attach a text file or PDF (optional)</label>
         <input ref={fileInput} id="chat-file" type="file" accept={`${attachmentAccept},.pdf`} disabled={busy}
           onChange={(event) => { void selectFile(event.target.files?.[0]) }} />
         <p className="panel-description">One text/source file up to 16 KB, or a PDF up to 1 MB and 20 pages. Extracted text must fit 2,500 characters. Text files are read in your browser. PDFs are sent to the backend only when you click Extract PDF text. Neither is sent to the AI provider until you approve and send your message. Office documents and OCR are not supported.</p>
         {pendingPdf && <section aria-label="PDF extraction permission">
           <h3>{pendingPdf.name}</h3>
-          <p>The next action sends this PDF to your local backend to extract text. The application does not save the original PDF. Review the extracted text before approving it for chat.</p>
-          <button type="button" className="secondary-button" disabled={busy || readingFile} onClick={() => { void extractSelectedPdf() }}>Extract PDF text locally</button>
+          <p>The next action sends this PDF to the application server to extract text. The application does not save the original PDF. Review the extracted text before approving it for chat.</p>
+          <button type="button" className="secondary-button" disabled={busy || readingFile} onClick={() => { void extractSelectedPdf() }}>Extract PDF text</button>
           <button type="button" className="secondary-button" disabled={busy} onClick={removeAttachment}>Cancel PDF</button>
         </section>}
         {readingFile && <p role="status">Reading selected file...</p>}
@@ -261,8 +280,8 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
             onChange={(event) => setAllowAttachment(event.target.checked)} /> Include this file text in my next message to the AI provider shown above. It will also be saved in this browser's chat history and included in conversation exports.</label>
           <button type="button" className="secondary-button" disabled={busy} onClick={removeAttachment}>Remove attachment</button>
         </section>}
-      </div>
-      <p className="panel-description">{draft.length}/3000 characters · {messages.length / 2}/50 exchanges saved</p>
+      </details>
+      <p className="panel-description">Enter to send · Shift+Enter for a new line · {draft.length}/3000 characters · {messages.length / 2}/50 exchanges saved</p>
       <button className="primary-button" type="submit" disabled={busy || !modelReady || Boolean(pendingPdf) || readingFile || !draft.trim() || messages.length >= 100 || Boolean(attachment && !allowAttachment)}>{busy ? 'Thinking…' : 'Send message'}</button>
       {busy && <button className="secondary-button" type="button" onClick={() => active.current?.abort()}>Stop waiting</button>}
       {messages.length >= 100 && <p>Conversation full. Export it and start a new conversation.</p>}
@@ -270,5 +289,5 @@ export default function PersonalAI({ active: visible = true }: { active?: boolea
       {error && <p role="alert" className="settings-warning">{error}</p>}
       {notice && <p role="status">{notice}</p>}
     </form>
-  </section>
+  </section></Workbench>
 }

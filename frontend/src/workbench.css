@@ -1,0 +1,63 @@
+/* Tool appearance is independent of the surrounding site's theme. */
+.workbench { --page:#000; --panel:#0c0c0e; --panel-alt:#141417; --foreground:#f4f4f5; --muted:#aaaab4; --border:#29292f; --border-strong:#44444e; --error:#ff9c9c; --warning:#f6cc7f; color:var(--foreground); min-width:0; }
+.workbench[data-surface="light"] { --page:#fff; --panel:#fff; --panel-alt:#f4f5f8; --foreground:#18181b; --muted:#52525b; --border:#dedee5; --border-strong:#a1a1af; --error:#b42332; --warning:#885500; color-scheme:light; }
+.surface-toolbar,.editor-toolbar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; background:var(--panel-alt); border:1px solid var(--border); padding:12px 18px; border-radius:12px; color:var(--foreground); }
+.surface-toolbar { margin-top:24px; font-size:13px; font-weight:600; }
+.surface-toolbar>div { display:flex; gap:6px; }
+.surface-toolbar button { background:transparent; color:var(--muted); border:1px solid transparent; border-radius:7px; padding:7px 15px; cursor:pointer; }
+.surface-toolbar button[aria-pressed="true"] { color:var(--foreground); border-color:var(--border-strong); background:var(--page); }
+.workbench .panel { background:var(--panel); border:1px solid var(--border); border-radius:16px; min-width:0; box-shadow:0 5px 20px #0000000a; }
+.workbench input,.workbench textarea,.workbench select { background:var(--page); color:var(--foreground); border-color:var(--border-strong); }
+.workbench textarea { border:1px solid var(--border-strong); border-radius:10px; padding:16px; line-height:1.7; width:100%; max-width:100%; overflow:auto; }
+.workbench textarea:focus { outline:2px solid #8599f2; outline-offset:2px; }
+.workbench .panel-description { color:var(--muted); }
+.code-surface { min-width:0; overflow:hidden; border:1px solid var(--border-strong); border-radius:12px; background:var(--page); }
+.editor-toolbar { border:0; border-bottom:1px solid var(--border); border-radius:0; font-size:12px; }
+.editor-toolbar label { display:flex; align-items:center; gap:8px; white-space:nowrap; }
+.editor-toolbar input { width:auto; }
+.io-grid,.workbench .bottom-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; align-items:start; margin-top:24px; }
+.io-grid>* { min-width:0; margin-top:0!important; }
+.workbench pre { background:var(--page); color:var(--foreground); white-space:pre!important; overflow-wrap:normal!important; overflow:auto; max-width:100%; max-height:380px; border:1px solid var(--border); border-radius:10px; padding:16px; line-height:1.7; tab-size:4; }
+.workbench .bottom-grid textarea { min-height:260px!important; white-space:pre; }
+.workbench .bottom-grid>section { min-height:390px; }
+.generated-editor { margin-top:24px; }
+.review-output>div { margin-top:0!important; }
+.review-output .panel { margin-bottom:16px; }
+.workbench .review-run-options { margin-top:24px; border-top:1px solid var(--border); padding-top:20px; }
+.workbench .primary-button { background:#aab9ff; color:#101427; border:1px solid #aab9ff; }
+.workbench .secondary-button { background:var(--panel-alt); color:var(--foreground); border:1px solid var(--border-strong); }
+.workbench button:disabled { opacity:.5; cursor:not-allowed; }
+.personal-ai { max-width:1100px; margin:0 auto; padding-bottom:30px; }
+.chat-settings,.chat-context { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:14px 18px; margin:14px 0; }
+.workbench summary { cursor:pointer; font-size:13px; color:var(--muted); padding:4px 0; }
+.chat-transcript { height:clamp(360px,55vh,760px); overflow:auto; overscroll-behavior:contain; background:var(--page); border:1px solid var(--border); border-radius:18px; padding:24px; display:flex; flex-direction:column; gap:20px; scrollbar-gutter:stable; }
+.chat-transcript>.panel { margin:0; }
+.chat-transcript .chat-message { width:fit-content; max-width:88%; margin:0; padding:18px 22px; flex-shrink:0; }
+.chat-transcript .chat-user { align-self:flex-end; background:var(--panel-alt); border-radius:18px 18px 4px 18px; }
+.chat-transcript .chat-assistant { align-self:flex-start; background:var(--page); border-radius:18px 18px 18px 4px; }
+.chat-message h2 { font-size:12px; margin:0 0 10px; color:var(--muted); }
+.chat-text { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.8; font-size:15px; }
+.chat-message .panel-description { font-size:11px; }
+.chat-composer { margin-top:14px; padding:18px!important; border-radius:18px!important; }
+.chat-composer>label { display:block; font-size:13px; margin-bottom:8px; }
+.chat-composer>textarea { min-height:90px; max-height:240px; resize:vertical; }
+.chat-composer .chat-attachment { padding:8px 0; border:0; margin:0; }
+.chat-composer .chat-attachment[open] { padding-bottom:18px; }
+.chat-composer .panel-description { font-size:12px; }
+.chat-reading { margin-bottom:12px; }
+@media(max-width:760px) { .io-grid,.workbench .bottom-grid { grid-template-columns:minmax(0,1fr); } .workbench .panel { padding:18px; } .chat-transcript { padding:14px; } .chat-transcript .chat-message { max-width:96%; padding:14px; } .surface-toolbar { margin-top:12px; } }
+
+.workbench { background:var(--page); border:1px solid var(--border); border-radius:18px; padding:0 22px; margin-top:20px; color-scheme:dark; }
+.workbench[data-surface="light"] { color-scheme:light; }
+.workbench .chat-model-picker { padding:14px 18px; display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:12px 0; }
+.workbench .chat-model-picker select { width:auto; max-width:100%; margin:0; padding:8px 12px; }
+.workbench .chat-model-picker .panel-description { flex-basis:100%; margin:0; font-size:11px; }
+.workbench .chat-model-picker button { padding:8px 12px; }
+.workbench .chat-model-picker label { font-size:13px; }
+@media(max-width:760px) { .workbench { padding:0 10px; } }
+
+.workbench .builder-test { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; border:1px solid var(--border); border-radius:12px; padding:20px; }
+.workbench .builder-test>label { min-width:0; }
+.workbench .builder-test>label:nth-of-type(3),.workbench .builder-test>button { grid-column:1/-1; }
+.workbench .builder-test textarea { white-space:pre; }
+@media(max-width:760px) { .workbench .builder-test { grid-template-columns:minmax(0,1fr); padding:12px; } }

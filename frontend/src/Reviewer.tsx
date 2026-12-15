@@ -1,3 +1,4 @@
+import Workbench from './Workbench'
 import ExecutionProviderNotice from './ExecutionProviderNotice'
 import AIProviderNotice from './AIProviderNotice'
 import { authenticatedFetch } from './authClient'
@@ -282,6 +283,7 @@ export default function Reviewer() {
   }
 
   return (
+    <Workbench name="Reviewer">
     <section style={{ padding: '32px 0' }}>
       <ExecutionProviderNotice />
       <span className="eyebrow">UNDERSTAND AND IMPROVE</span>
@@ -368,6 +370,7 @@ export default function Reviewer() {
         />
       </div>
 
+      <div className="io-grid review-io">
       <section className="panel" style={{ marginTop: 24 }}>
         <label htmlFor="review-intent">Intended behavior — optional</label>
         <textarea
@@ -418,13 +421,16 @@ export default function Reviewer() {
           </p>
         )}
 
+
+      </section>
+
+      <section className="review-output" aria-label="Review output">
         {error && (
           <p role="alert" style={{ color: 'var(--error)' }}>
             {error}
           </p>
         )}
-      </section>
-
+      {!result && <div className="panel"><h2>Review output</h2><p>Your analysis and execution results will appear here.</p></div>}
       {result && (
         <div style={{ display: 'grid', gap: 24, marginTop: 24 }}>
           <p className="panel-description">
@@ -560,6 +566,9 @@ export default function Reviewer() {
       <p className="panel-description">
         Browser storage is not a backup. Keep separate copies of important code.
       </p>
+      </section>
+      </div>
     </section>
+    </Workbench>
   )
 }

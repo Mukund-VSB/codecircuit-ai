@@ -1,3 +1,4 @@
+import Workbench from './Workbench'
 import { authHeaders, authenticatedFetch } from './authClient'
 import { useState } from 'react'
 import { usePersistentState } from './usePersistentState'
@@ -56,7 +57,7 @@ export default function QuestionBuilder({ onPublished }: { onPublished: () => vo
         throw new Error(typeof detail === 'string' ? detail : 'The question could not be saved. Check field lengths and test limits, then retry.')
       }
       if (!result || typeof result !== 'object' || !('id' in result) || typeof result.id !== 'string') throw new Error('The backend returned an invalid save response.')
-      setPublishedId(result.id); setNotice('Question saved to the local practice library. Open Practice to attempt it. Publishing did not run code or verify expected answers.')
+      setPublishedId(result.id); setNotice('Question saved to the shared Practice library. Open Practice to attempt it. Publishing did not run code or verify expected answers.')
       onPublished()
     } catch (caught: unknown) {
       setError(controller.signal.aborted ? 'Saving timed out. Retry this same preview to safely check the publish result without creating a duplicate.' : caught instanceof Error ? caught.message : 'Could not save the question.')
@@ -75,9 +76,9 @@ export default function QuestionBuilder({ onPublished }: { onPublished: () => vo
       <button type="button" className="secondary-button" disabled={draft[key].length >= max} onClick={() => update({ [key]: [...draft[key], blankTest()] })}>Add {key === 'samples' ? 'sample' : 'hidden'} test</button>
     </section>
   }
-  return <section className="question-builder"><span className="eyebrow">CREATE A CODING EXERCISE</span><h1>Question Builder</h1>
-    <p className="panel-description">Local authoring only. This is not an admin-protected page yet: anyone with access to this local backend can publish. User roles and public hosting are not connected.</p>
-    <p className="panel-description">Author drafts, including hidden tests, are saved in this browser. Published questions are stored in the local practice database. Expected answers are supplied by the author and are not independently verified.</p>
+  return <Workbench name="Question Builder"><section className="question-builder"><span className="eyebrow">CREATE A CODING EXERCISE</span><h1>Question Builder</h1>
+    <p className="panel-description">Admin workspace. Only administrators can publish questions to the shared Practice library.</p>
+    <p className="panel-description">Author drafts, including hidden tests, are saved in this browser. Published questions are stored in the application database. Expected answers are supplied by the author and are not independently verified.</p>
     {storageError && <p role="alert">{storageError}</p>}
     <fieldset disabled={publishing} className="builder-fields">
       <section className="panel">
@@ -92,9 +93,9 @@ export default function QuestionBuilder({ onPublished }: { onPublished: () => vo
       <button type="button" className="secondary-button" onClick={showPreview}>Preview question</button>
     </fieldset>
     {preview && <section className="panel builder-preview" aria-label="Question publish preview"><h2>{preview.title}</h2><p>{preview.statement}</p><p>{preview.samples.length} sample test(s), {preview.hidden_tests.length} hidden test(s).</p>
-      <p className="panel-description">Review the author fields and expected outputs above. Hidden tests will be stored on this machine; they are not a security boundary against someone with local file access.</p>
-      <button type="button" className="primary-button" disabled={publishing || Boolean(publishedId)} onClick={() => { void publish() }}>{publishing ? 'Saving...' : publishedId ? 'Published locally' : 'Publish to local Practice'}</button>
+      <p className="panel-description">Review the author fields and expected outputs above. Hidden tests are stored on the server and are excluded from solver responses.</p>
+      <button type="button" className="primary-button" disabled={publishing || Boolean(publishedId)} onClick={() => { void publish() }}>{publishing ? 'Saving...' : publishedId ? 'Published' : 'Publish to Practice'}</button>
     </section>}
     {error && <p role="alert" className="settings-warning">{error}</p>}{notice && <p role="status">{notice}</p>}
-  </section>
+  </section></Workbench>
 }

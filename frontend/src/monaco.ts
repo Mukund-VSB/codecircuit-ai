@@ -91,4 +91,8 @@ monaco.languages.setMonarchTokensProvider(
   javaLanguage,
 )
 
+monaco.editor.defineTheme('codecircuit-black', { base: 'vs-dark', inherit: true, rules: [], colors: { 'editor.background': '#000000', 'editorGutter.background': '#000000', 'editor.lineHighlightBackground': '#101010' } })
+
+monaco.editor.defineTheme('codecircuit-white', { base: 'vs', inherit: true, rules: [], colors: { 'editor.background': '#ffffff', 'editorGutter.background': '#ffffff', 'editor.lineHighlightBackground': '#f5f5f5' } })
+
 loader.config({ monaco })
